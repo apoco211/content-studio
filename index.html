@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<meta name="theme-color" content="#0f172a" />
-<title>콘텐츠 스튜디오 — v1.4</title>
+<title>content-studio</title>
 <script>
   /* ── 전원 공통 설정: 이 한 곳만 수정하면 전체 수강생 화면에 반영됩니다 ── */
   window.CLIP_STUDIO_CONFIG = { endpoint: "", version: "v1.4" };
@@ -473,6 +472,14 @@
   .acc-form-err[hidden]{display:none}
   @media(max-width:359px){.acc-grid{grid-template-columns:1fr}.topbar{flex-wrap:wrap}}
 </style>
+<link rel="manifest" href="./manifest.json?v=1.4-1798026007957">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png?v=1.4-1798026007957">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-title" content="content-studio">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=1.4-1798026007957">
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=1.4-1798026007957">
 </head>
 <body>
   <header class="topbar">
@@ -3273,5 +3280,6 @@
 
   init();
 </script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'))}</script>
 </body>
 </html>
