@@ -1,0 +1,32 @@
+# 콘텐츠 스튜디오 — robots.txt
+# AI 검색 크롤러를 포함해 모든 봇에 공개합니다.
+
+User-agent: *
+Allow: /
+
+# 주요 AI 크롤러 명시 허용
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Anthropic-ai
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+Sitemap: https://apoco211.github.io/content-studio/home/sitemap.xml
