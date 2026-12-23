@@ -1,4 +1,4 @@
-# 콘텐츠 스튜디오 v1.3 (clip-studio) — 0원 백엔드 세팅 가이드 (Google Sheet + Apps Script)
+# 콘텐츠 스튜디오 v1.4 (content-studio) — 0원 백엔드 세팅 가이드 (Google Sheet + Apps Script)
 
 전부 무료로 돌아가는 구조입니다. 유료 서비스·서버·DB가 필요 없습니다.
 
@@ -10,8 +10,11 @@
           │
           ▼
 [Google 스프레드시트]
-  ├─ requests : 제작 요청 큐
-  └─ logs     : 발행 로그
+  ├─ requests         : 제작 요청 큐 (v1.3 23열 유지)
+  ├─ logs             : 발행 로그 (v1.3 12열 유지)
+  ├─ peers            : (v1.4) 동료 소통 매칭 풀 (운영이 직접 작성)
+  ├─ peer_completions : (v1.4) 동료 소통 완료 기록
+  └─ accounts         : (v1.4) 플랫폼별 다계정 설정
           ▲
           │  GET ?action=queue  /  POST update_status
 [사무실 PC worker/compose_clip.py]  (Edge TTS + FFmpeg 9.1)
@@ -49,7 +52,7 @@
 
    ```html
    <script>
-     window.CLIP_STUDIO_CONFIG = { endpoint: "https://script.google.com/macros/s/여기까지/exec", version: "v1.3" };
+     window.CLIP_STUDIO_CONFIG = { endpoint: "https://script.google.com/macros/s/여기까지/exec", version: "v1.4" };
    </script>
    ```
 
@@ -68,9 +71,10 @@
 
 | 확인 | 주소 | 정상 응답 예 |
 |---|---|---|
-| 연결 | `WEB_APP_URL?action=ping` | `{"ok":true,"data":{"service":"content-studio-backend","version":"v1.3",...}}` |
+| 연결 | `WEB_APP_URL?action=ping` | `{"ok":true,"data":{"service":"content-studio-backend","version":"v1.4",...}}` |
 | 집계(빈 시트) | `WEB_APP_URL?action=summary` | `{"ok":true,"data":{...,"students":[]}}` |
 | 대기열 | `WEB_APP_URL?action=queue` | `{"ok":true,"data":{"count":0,"requests":[]}}` |
+| 동료 소통 매칭(v1.4) | `WEB_APP_URL?action=peerMatches` | `{"ok":true,"data":{"matches":[],"poolSize":0,...}}` |
 
 그다음:
 1. `index.html` 접속 → 닉네임 입력 + **공유 동의 체크** → ② 내 이야기에서 `📝 글 먼저` 또는 `🎬 바로 영상` 선택 → 시트 `requests`에 행이 생깁니다.
@@ -126,11 +130,60 @@
 | `outputType` | 그 발행의 갈래 (`text_first` / `video_first`, 빈칸은 `video_first`) |
 | `consent` | `TRUE`만 저장 |
 
+### `peers` — (v1.4) 동료 소통 매칭 풀 (운영이 직접 작성)
+
+| 컬럼 | 설명 |
+|---|---|
+| `peerId` | 매칭 키 (예: `peer_cafe_soso`). 비어 있으면 매칭에서 제외 |
+| `createdAt` | ISO 시각 |
+| `nickname` | 동료 닉네임 |
+| `industry` | 동료 업종 |
+| `title` | 동료 글 제목 |
+| `url` | `[글 열어 보기]` 링크 (`https://...`) |
+| `draft` | AI 댓글 초안 (최대 500자) |
+| `accountLabel` | 동료 계정 이름 (예: `cafe_soso`). 기본 `블로그1·블로그2·블로그3`와 학생의 `accounts` 계정 이름은 자동 제외 |
+| `ownerStudentId` | (선택) 운영자/매칭 주인의 `studentId` — 같으면 자동 제외 |
+| `platform` | `naver_blog` / `youtube` / `instagram` / `threads` (기본 `naver_blog`) |
+| `active` | `FALSE`면 매칭 제외 (빈칸·TRUE는 참여) |
+
+### `peer_completions` — (v1.4) 동료 소통 완료 기록
+
+| 컬럼 | 설명 |
+|---|---|
+| `completionId` | 서버 자동 생성 ID (`peer_...`) |
+| `createdAt` / `updatedAt` | ISO 시각 (UTC) |
+| `dateKey` | 한국 시간 기준 완료 날짜 `YYYY-MM-DD` |
+| `studentId` / `nickname` | 수강생 |
+| `peerId` / `peerNickname` | 완료한 동료 글 |
+| `commentText` | 실제로 다듬은 댓글 문구 (최대 500자) |
+| `consent` | `TRUE`만 저장 |
+
+같은 `studentId` + `dateKey`의 기존 행은 새 목록으로 교체됩니다(재전송·등록 해제 모두 멱등). `summary`는 이 탭의 `dateKey`별 행 수로 오늘 완료 수(`peer.todayCount`), 5/5 완료(`peer.done5Today`), `peerSummary`를 계산합니다.
+
+### `accounts` — (v1.4) 플랫폼별 다계정 설정
+
+| 컬럼 | 설명 |
+|---|---|
+| `accountId` | 앱이 만든 계정 ID (`acc_...`) |
+| `updatedAt` | ISO 시각 |
+| `studentId` / `nickname` | 수강생 |
+| `platform` | `naver_blog` / `youtube` / `instagram` / `threads` |
+| `accountName` | 계정 이름 (예: `블로그2`) |
+| `topic` | 주제 (최대 60자) |
+| `tone` | 말투 (최대 60자) |
+| `publishTime` | 발행 시간대 (최대 30자) |
+| `dailyLimit` | 일일 상한 (1~10) |
+| `chromeProfile` | PC 크롬 프로필 (예: `Default`, `Profile Blog2`) |
+| `consent` | `TRUE`만 저장 |
+
+같은 `studentId`의 기존 행은 새 목록으로 교체됩니다(최대 10계정). `peerMatches`는 이 탭의 계정 이름을 본인 계정으로 보고 매칭에서 제외합니다.
+
 집계 기준:
 - **이번 주**: 한국 시간 월요일 시작 ~ 오늘.
 - **3일 미발행 경고**: 마지막 발행일로부터 오늘이 3일 이상 지났거나 발행 기록이 없는 경우.
 - 제작 요청만 있고 발행 기록이 없는 수강생도 `이번 주 0건`으로 보드에 표시됩니다.
 - **모드별 집계**: 각 수강생의 `byMode.marketing` / `byMode.affiliate` 안에 모드별 이번 주·누적·마지막 발행일·경고가 함께 들어갑니다. `admin.html` 상단 필터(`전체 / 마케팅 / 브랜드 커넥트·제휴`)는 이 값으로 거르고, 그 모드 기준으로 숫자를 다시 계산해 보여 줍니다.
+- **(v1.4) 동료 소통 집계**: 각 수강생에 `peer: { todayCount, done5Today, lastPeerDate, totalCompletions }`, 응답 상단에 `peerSummary: { today, participantsToday, done5Today, totalCompletions }`가 추가됩니다. `admin.html`의 `🤝 동료 소통 5/5` 칸은 이 값으로 오늘 5/5를 채운 인원을 보여 줍니다. `peer_completions` 탭이 없으면 이 값은 모두 0으로 반환됩니다(기존 동작 그대로).
 
 ---
 
@@ -196,14 +249,39 @@ curl -s -X POST "WEB_APP_URL" \
 - `mp4Url`·`caption`·`videoDurationSec`·`workerNote`는 보낸 필드만 갱신합니다.
 - 학생 앱은 `status`가 `done`이면 ④ 완성·발행 화면에 결과를 표시합니다. `outputType=video_first`는 `caption`과 `<video>`(mp4Url), `outputType=text_first`는 블로그 원고·카드뉴스 초안(무료 템플릿 생성)을 보여 줍니다.
 
+### POST `peerComplete` (v1.4)
+
+```bash
+curl -s -X POST "WEB_APP_URL" \
+  -H "Content-Type: text/plain;charset=utf-8" \
+  -d '{"action":"peerComplete","studentId":"stu_abc123","nickname":"꽃집사장님","dateKey":"2026-12-23","completed":[{"peerId":"peer_cafe_soso","peerNickname":"카페소소","commentText":"로스팅 날 첫 향을 먼저 맡게 하는 이유가 있었네요. 다음에 들러서 직접 맡아 보고 싶어요!"}],"consent":true}'
+```
+
+- 응답: `{"ok":true,"data":{"dateKey":"2026-12-23","count":1,"done5":false,"items":[...]}}`
+- 해당 `studentId` + `dateKey`의 기존 완료 행을 지우고 `completed` 목록으로 다시 씁니다. (같은 요청 재전송·등록 해제 모두 멱등)
+- `consent:true`가 아니면 `no_consent`로 거절합니다. `dateKey`를 생략하면 오늘(한국 시간)입니다.
+
+### POST `accounts` (v1.4)
+
+```bash
+curl -s -X POST "WEB_APP_URL" \
+  -H "Content-Type: text/plain;charset=utf-8" \
+  -d '{"action":"accounts","studentId":"stu_abc123","nickname":"꽃집사장님","accounts":[{"platform":"naver_blog","name":"블로그1","topic":"원두·카페 일상","tone":"친근한 존댓말","publishTime":"오전 7:30","dailyLimit":1,"chromeProfile":"Default"},{"platform":"naver_blog","name":"블로그2","topic":"","tone":"","publishTime":"오전 7:30","dailyLimit":1,"chromeProfile":"Profile Blog2"}],"consent":true}'
+```
+
+- 응답: `{"ok":true,"data":{"studentId":"stu_abc123","count":2,"accounts":[...],"updatedAt":"..."}}`
+- 해당 `studentId`의 기존 행을 새 목록으로 교체합니다. (최대 10계정 · `platform`은 `naver_blog|youtube|instagram|threads`, `dailyLimit`은 1~10) `consent:true`만 저장합니다.
+
 ### GET
 
 | 요청 | 설명 |
 |---|---|
-| `?action=summary` | 코칭 보드용 전체 집계 (`students[]`) |
+| `?action=summary` | 코칭 보드용 전체 집계 (`students[]` · v1.4 `peer`·`peerSummary`) |
 | `?action=queue` | 대기 요청 (기본 `status=queued`, 오래된 순). `status=processing` / `status=all` / `status=queued,processing`, `limit=1~100` 지원 |
 | `?action=status&requestId=req_...` | 개별 요청 상태 (학생 앱 폴링) |
-| `?action=ping` | 연결 확인 |
+| `?action=peerMatches&studentId=stu_...&nickname=...` | (v1.4) 동의 기반 기브앤테이크 랜덤 매칭 최대 5건 (`peers` 탭 → 본인 계정·계정명·최근 7일 완료 동료 제외). `matches[]`·`poolSize`·`ownExcluded`·`recentExcluded` 반환 |
+| `?action=accounts&studentId=stu_...` | (v1.4) 저장된 다계정 설정 조회 |
+| `?action=ping` | 연결 확인 (`version: v1.4`) |
 | `&callback=함수명` | GET JSONP 응답 (`함수명({...});`). Apps Script GET CORS가 막힐 때 admin.html이 자동으로 사용 |
 
 ---
@@ -233,9 +311,11 @@ py worker\compose_clip.py --video inputs\silent_9x16.mp4 --text-file inputs\scri
 
 - 기존 v1.0/v1.1/v1.2 시트에 `outputType`·`sourceTypes`·`industry`·`keyword`·`bridgeLine`·`voiceClipName`·`aiDisclosureChecked` 컬럼이 없으면 `ensureSheet_`가 머리글을 오른쪽 끝에 자동으로 덧붙여 호환됩니다. (v1.2 20열 시트 → v1.3 23열, 기존 열 순서·기존 행 보존) 빈칸은 `outputType` → `video_first`, `sourceTypes` → `[]`, `industry`/`keyword`/`bridgeLine`/`voiceClipName` → `""`, `aiDisclosureChecked` → `false`로 해석합니다.
 - 수집 항목은 **닉네임·기기 ID·주제·대본·플랫폼·모드·대가성 문구 체크·출력 갈래(`outputType`)·소재 소스(`sourceTypes`·`industry`·`keyword`)·브리징 1줄(`bridgeLine`)·내 목소리 파일명(`voiceClipName`)·AI 활용 표기 확인(`aiDisclosureChecked`)·발행 시각**뿐입니다. 실명·전화번호·비밀번호·계정 로그인 정보·음성 파일 내용은 받지 않습니다. 앱 입력창에도 "실명·전화번호·민감정보는 적지 마세요" 안내가 있습니다. 대본(`story`)은 제작 큐를 통해 워커에 전달되므로, 대본에도 민감정보를 적지 않도록 안내해 주세요.
+- (v1.4) 동료 소통은 `peers`(운영 작성 글)·`peer_completions`(완료한 동료 `peerId`·실제 다듬은 `commentText`·날짜)만 저장합니다. 다계정 설정 `accounts`에는 계정 이름·주제·말투·발행 시간대·일일 상한·PC 크롬 프로필만 저장하며 비밀번호·로그인 정보는 받지 않습니다. 세 탭 모두 `consent:true`인 기록만 저장하고, `requests`·`logs` 탭의 열 구조·헤더는 v1.3 그대로입니다.
+- **본인 명의 계정끼리 상호 품앗이·공감 금지** — `peerMatches`는 요청자 본인 계정(`블로그1·블로그2·블로그3` + `accounts` 계정 이름)과 `ownerStudentId`가 같은 글을 자동 제외합니다.
 - 공유 동의는 **체크박스 옵트인**이며, 해제하면 이후 기록은 서버로 전송되지 않습니다. (이미 전송된 기록은 시트에 남아 있으니 필요하면 시트에서 삭제)
 - `mode=affiliate`(브랜드 커넥트·제휴 모드)에서는 **공정위 대가성 문구 자동 삽입 체크** 여부를 `disclosureAuto`로 함께 저장합니다. 문구 삽입 자체(콘텐츠 생성)는 워커·피클 몫이고, 이 백엔드는 그 체크값을 기록·전달합니다.
-- `apoco211/clip-studio`는 공개 저장소이고 GitHub Pages 주소도 공개입니다. 따라서 `endpoint` URL을 아는 사람은 누구나 호출할 수 있습니다. **수강생 닉네임 외의 개인정보는 적지 않도록** 안내해 주세요.
+- `apoco211/content-studio`는 공개 저장소이고 GitHub Pages 주소도 공개입니다. 따라서 `endpoint` URL을 아는 사람은 누구나 호출할 수 있습니다. **수강생 닉네임 외의 개인정보는 적지 않도록** 안내해 주세요.
 - 더 좁은 접근 제어가 필요하면 다음 단계로 ① 비공개 배포(Cloudflare Pages 등) ② Apps Script Script Property 기반 PIN/토큰 검증을 추가할 수 있습니다. (v1 MVP에는 넣지 않았습니다)
 
 ---
@@ -250,3 +330,6 @@ py worker\compose_clip.py --video inputs\silent_9x16.mp4 --text-file inputs\scri
 | 권한 오류 화면 | Apps Script `배포` → `배포 관리`에서 액세스 권한을 `모든 사용자`로 수정 후 새 버전 배포 |
 | `action=summary`는 되는데 admin.html이 안 됨 | HTML 상단 `CLIP_STUDIO_CONFIG.endpoint`에 URL을 넣었는지 확인 (비어 있으면 샘플 데이터 모드) |
 | 집계 날짜가 이상함 | 모든 주간 계산은 `Asia/Seoul`(한국 시간) 월요일 시작 기준 |
+| ⑤ 동료 소통이 늘 데모 5건만 보임 | `endpoint`가 비어 있거나 공유 동의가 꺼져 있으면 데모 데이터로 동작합니다. 서버 매칭은 `peers` 탭에 글을 5건 이상 채워야 자동으로 쓰입니다 |
+| ⑤ 매칭에 본인 글이 나옴 | `peers` 탭의 `ownerStudentId`를 본인 `studentId`로 적거나 `accountLabel`을 본인 계정 이름(`블로그1·블로그2·블로그3`)으로 적으면 자동 제외됩니다 |
+| `peerMatches`가 빈 배열 | `peers` 탭이 비어 있거나 모두 `active=FALSE`·본인 계정으로 제외된 경우입니다 |

@@ -7,7 +7,7 @@
 <title>콘텐츠 스튜디오 — 코칭 보드</title>
 <script>
   /* ── 전원 공통 설정: index.html과 같은 Apps Script 웹 앱 URL을 여기에도 넣어 주세요 ── */
-  window.CLIP_STUDIO_CONFIG = { endpoint: "", version: "v1.3" };
+  window.CLIP_STUDIO_CONFIG = { endpoint: "", version: "v1.4" };
 </script>
 <style>
   @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
@@ -72,12 +72,13 @@
   .notice.error{background:var(--danger-soft);border-color:#fca5a5;color:#991b1b}
   .notice b{font-weight:800}
   .notice code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;background:rgba(15,23,42,.07);padding:1px 5px;border-radius:6px;word-break:break-all}
-  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
   .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-width:0}
   .stat span{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:3px}
   .stat b{font-size:24px;font-weight:800;letter-spacing:-.02em}
   .stat.accent b{color:var(--accent)}
   .stat.warn b{color:var(--warn)}
+  .stat.peer b{color:var(--brand)}
   .list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
   .list-head h2{font-size:17px;font-weight:800;letter-spacing:-.01em}
   .list-head p{font-size:12.5px;color:var(--muted);margin-top:1px}
@@ -121,7 +122,6 @@
   .foot-note{text-align:center;font-size:12px;color:var(--muted);margin-top:22px}
   @media(max-width:560px){
     .stats{grid-template-columns:1fr 1fr}
-    .stat:last-child{grid-column:1 / -1}
     .banner h1{font-size:19px}
     .mode-hint{width:100%;margin-left:0}
   }
@@ -129,7 +129,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">🎨 콘텐츠 스튜디오 <span class="badge" id="ver-badge">코칭 보드 v1.3</span></div>
+    <div class="brand">🎨 콘텐츠 스튜디오 <span class="badge" id="ver-badge">코칭 보드 v1.4</span></div>
     <a class="top-link" href="index.html">← 학생 앱</a>
   </header>
 
@@ -163,6 +163,7 @@
       <div class="stat"><span id="stat-total-label">전체 수강생</span><b id="stat-total">—</b></div>
       <div class="stat accent"><span>이번 주 발행</span><b id="stat-week">—</b></div>
       <div class="stat warn"><span>⚠️ 3일+ 미발행</span><b id="stat-stale">—</b></div>
+      <div class="stat peer"><span id="stat-peer-label">🤝 동료 소통 5/5 (오늘)</span><b id="stat-peer">—</b></div>
     </section>
 
     <div class="list-head">
@@ -177,7 +178,7 @@
       <div class="empty-state">불러오는 중…</div>
     </section>
 
-    <div class="foot-note">콘텐츠 스튜디오 v1.3 · 0원 구조 · Google Sheet + Apps Script Web App · 5분마다 자동 새로고침</div>
+    <div class="foot-note">콘텐츠 스튜디오 v1.4 · 0원 구조 · Google Sheet + Apps Script Web App · 5분마다 자동 새로고침</div>
   </main>
 
 <script>
@@ -186,7 +187,7 @@
   var STALE_DAYS_DEFAULT = 3;
   var state = { loading: false, mode: 'sample', payload: null, students: [], meta: null, selectedMode: 'all' };
 
-  function configVersion(){ return String(CFG.version || 'v1.3'); }
+  function configVersion(){ return String(CFG.version || 'v1.4'); }
   function getEndpoint(){ return String(CFG.endpoint || '').trim(); }
   function pad2(n){ return (n < 10 ? '0' : '') + n; }
 
@@ -318,6 +319,7 @@
     var samples = [
       {
         studentId:'stu_sample01', nickname:'꽃집사장님', thisWeek:2, total:9, lastPublishDate:today, daysSinceLast:0, stale:false,
+        peer:{ todayCount:5, done5Today:true, lastPeerDate:today, totalCompletions:12 },
         byMode: {
           marketing: makeModeStat(true, 1, 6, today, 0, false),
           affiliate: makeModeStat(true, 1, 3, addDaysKey(today, -1), 1, false)
@@ -325,6 +327,7 @@
       },
       {
         studentId:'stu_sample02', nickname:'동네빵집', thisWeek:1, total:4, lastPublishDate:addDaysKey(today, -1), daysSinceLast:1, stale:false,
+        peer:{ todayCount:3, done5Today:false, lastPeerDate:today, totalCompletions:7 },
         byMode: {
           marketing: makeModeStat(true, 1, 4, addDaysKey(today, -1), 1, false),
           affiliate: inactiveModeStat()
@@ -332,6 +335,7 @@
       },
       {
         studentId:'stu_sample03', nickname:'수선집형님', thisWeek:0, total:7, lastPublishDate:addDaysKey(today, -5), daysSinceLast:5, stale:true,
+        peer:{ todayCount:5, done5Today:true, lastPeerDate:today, totalCompletions:20 },
         byMode: {
           marketing: makeModeStat(true, 0, 5, addDaysKey(today, -5), 5, true),
           affiliate: makeModeStat(true, 0, 2, addDaysKey(today, -6), 6, true)
@@ -339,6 +343,7 @@
       },
       {
         studentId:'stu_sample04', nickname:'정육점마님', thisWeek:3, total:14, lastPublishDate:today, daysSinceLast:0, stale:false,
+        peer:{ todayCount:0, done5Today:false, lastPeerDate:addDaysKey(today, -2), totalCompletions:4 },
         byMode: {
           marketing: makeModeStat(true, 2, 10, addDaysKey(today, -2), 2, false),
           affiliate: makeModeStat(true, 1, 4, today, 0, false)
@@ -346,6 +351,7 @@
       },
       {
         studentId:'stu_sample05', nickname:'새로오신분', thisWeek:0, total:0, lastPublishDate:'', daysSinceLast:null, stale:true,
+        peer:{ todayCount:0, done5Today:false, lastPeerDate:'', totalCompletions:0 },
         byMode: {
           marketing: makeModeStat(true, 0, 0, '', null, true),
           affiliate: inactiveModeStat()
@@ -403,6 +409,17 @@
       stale: stale
     };
 
+    var pr = (s.peer && typeof s.peer === 'object') ? s.peer : {};
+    var peerToday = toNum(pr.todayCount);
+    var peerLast = String(pr.lastPeerDate || '').slice(0, 10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(peerLast)) peerLast = '';
+    base.peer = {
+      todayCount: peerToday,
+      done5Today: (pr.done5Today === true) || peerToday >= 5,
+      lastPeerDate: peerLast,
+      totalCompletions: toNum(pr.totalCompletions)
+    };
+
     var mb = s.byMode;
     if(mb && typeof mb === 'object' && (mb.marketing || mb.affiliate)){
       base.byMode = {
@@ -432,6 +449,7 @@
       lastPublishDate: src.lastPublishDate,
       daysSinceLast: src.daysSinceLast,
       stale: src.stale,
+      peer: s.peer,
       byMode: s.byMode
     };
   }
@@ -517,15 +535,19 @@
     }
     views = sortViews(views);
 
-    var staleCount = 0, weekSum = 0;
+    var staleCount = 0, weekSum = 0, peerDone = 0, peerPart = 0;
     for(var j = 0; j < views.length; j++){
       if(views[j].stale) staleCount++;
       weekSum += views[j].thisWeek;
+      if(views[j].peer && views[j].peer.done5Today) peerDone++;
+      if(views[j].peer && views[j].peer.todayCount > 0) peerPart++;
     }
     document.getElementById('stat-total-label').textContent = mode === 'all' ? '전체 수강생' : (mode === 'marketing' ? '마케팅 수강생' : '제휴 수강생');
     document.getElementById('stat-total').textContent = views.length + '명';
     document.getElementById('stat-week').textContent = weekSum + '건';
     document.getElementById('stat-stale').textContent = staleCount + '명';
+    document.getElementById('stat-peer').textContent = peerDone + '명';
+    document.getElementById('stat-peer-label').textContent = '🤝 동료 소통 5/5 · 참여 ' + peerPart + '명';
 
     var now = new Date();
     document.getElementById('list-sub').textContent = meta.today + ' 기준 · ' + modeLabel + ' ' + views.length + '명 · 마지막 갱신 ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds());
@@ -589,6 +611,8 @@
     document.getElementById('stat-total').textContent = '—';
     document.getElementById('stat-week').textContent = '—';
     document.getElementById('stat-stale').textContent = '—';
+    document.getElementById('stat-peer').textContent = '—';
+    document.getElementById('stat-peer-label').textContent = '🤝 동료 소통 5/5 (오늘)';
     document.getElementById('student-grid').innerHTML = '<div class="empty-state">연결에 실패했어요.<br>위 안내를 확인하거나 <b>🔄 새로고침</b>을 눌러 다시 시도해 주세요.</div>';
   }
 
