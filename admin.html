@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<meta name="theme-color" content="#0f172a" />
+<title>콘텐츠 스튜디오 — 코칭 보드</title>
+<script>
+  /* ── 전원 공통 설정: index.html과 같은 Apps Script 웹 앱 URL을 여기에도 넣어 주세요 ── */
+  window.CLIP_STUDIO_CONFIG = { endpoint: "", version: "v1.3" };
+</script>
+<style>
+  @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
+  :root{
+    --bg:#f4f6f9;--card:#ffffff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;
+    --brand:#16a34a;--brand-soft:#dcfce7;--accent:#2563eb;--accent-soft:#dbeafe;
+    --warn:#d97706;--warn-soft:#fef3c7;--danger:#dc2626;--danger-soft:#fee2e2;--r:18px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.5;min-height:100vh;padding-bottom:30px;
+  }
+  .topbar{
+    position:sticky;top:0;z-index:20;background:rgba(15,23,42,.95);color:#fff;
+    backdrop-filter:blur(10px);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;letter-spacing:-.02em}
+  .badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#1e293b;color:#86efac;border:1px solid #334155;white-space:nowrap}
+  .top-link{
+    font-size:12.5px;font-weight:700;color:#cbd5e1;text-decoration:none;padding:6px 10px;border-radius:999px;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);white-space:nowrap;
+  }
+  .top-link:hover{color:#fff;background:rgba(255,255,255,.14)}
+  .wrap{max-width:1040px;margin:0 auto;padding:18px 16px 28px}
+  .banner{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:var(--r);padding:20px;margin-bottom:16px}
+  .banner-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .banner h1{font-size:21px;font-weight:800;letter-spacing:-.02em;margin-bottom:4px}
+  .banner p{font-size:13px;color:#cbd5e1}
+  .conn-pill{
+    display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;padding:5px 10px;
+    border-radius:999px;border:1px solid transparent;white-space:nowrap;
+  }
+  .conn-pill.live{background:rgba(22,163,74,.2);color:#86efac;border-color:rgba(134,239,172,.35)}
+  .conn-pill.sample{background:rgba(217,119,6,.22);color:#fcd34d;border-color:rgba(252,211,77,.4)}
+  .conn-pill.error{background:rgba(220,38,38,.25);color:#fca5a5;border-color:rgba(252,165,165,.4)}
+  .meta-row{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px;font-size:12.5px;color:#cbd5e1}
+
+  /* 모드 필터 1줄 (마케팅 / 브랜드 커넥트·제휴) */
+  .mode-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:14px;
+  }
+  .mode-bar[hidden]{display:none}
+  .mode-chips{display:flex;gap:6px;flex-wrap:wrap}
+  .mode-chip{
+    border:1px solid var(--line);background:#f8fafc;color:#475569;font-family:inherit;font-size:12.5px;
+    font-weight:800;padding:7px 11px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;
+  }
+  .mode-chip b{font-weight:800;font-size:11.5px;color:#94a3b8}
+  .mode-chip:hover{border-color:#94a3b8}
+  .mode-chip.active{background:var(--accent-soft);border-color:#93c5fd;color:var(--accent)}
+  .mode-chip.active b{color:var(--accent)}
+  .mode-hint{font-size:11.5px;color:var(--muted);font-weight:600;margin-left:auto}
+
+  .notice{
+    border-radius:14px;padding:12px 14px;font-size:13px;font-weight:600;line-height:1.55;
+    margin-bottom:14px;border:1px solid var(--line);background:#fff;
+  }
+  .notice[hidden]{display:none}
+  .notice.sample{background:var(--warn-soft);border-color:#fcd34d;color:#78350f}
+  .notice.error{background:var(--danger-soft);border-color:#fca5a5;color:#991b1b}
+  .notice b{font-weight:800}
+  .notice code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;background:rgba(15,23,42,.07);padding:1px 5px;border-radius:6px;word-break:break-all}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-width:0}
+  .stat span{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:3px}
+  .stat b{font-size:24px;font-weight:800;letter-spacing:-.02em}
+  .stat.accent b{color:var(--accent)}
+  .stat.warn b{color:var(--warn)}
+  .list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .list-head h2{font-size:17px;font-weight:800;letter-spacing:-.01em}
+  .list-head p{font-size:12.5px;color:var(--muted);margin-top:1px}
+  .refresh-btn{
+    border:1px solid var(--line);background:#fff;color:var(--ink);font-family:inherit;font-size:12.5px;
+    font-weight:800;padding:9px 13px;border-radius:12px;cursor:pointer;white-space:nowrap;
+  }
+  .refresh-btn:hover{border-color:#94a3b8}
+  .refresh-btn:disabled{opacity:.6;cursor:default}
+  .student-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+  .student-card{
+    background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);padding:16px 16px 16px 19px;
+    position:relative;overflow:hidden;
+  }
+  .student-card.warn{border-color:#fcd34d;background:linear-gradient(180deg,#fffbeb,#fff 58%)}
+  .student-card.warn::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--warn)}
+  .student-card.ok{border-color:#bbf7d0}
+  .student-card.ok::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--brand)}
+  .sc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .sc-head h3{font-size:16px;font-weight:800;letter-spacing:-.01em;line-height:1.3;word-break:break-all}
+  .sid{display:block;font-size:11px;color:#94a3b8;margin-top:2px;word-break:break-all}
+  .status-badge{flex:none;font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:999px;white-space:nowrap}
+  .status-badge.warn{background:var(--warn-soft);color:#92400e;border:1px solid #fcd34d}
+  .status-badge.ok{background:var(--brand-soft);color:#166534;border:1px solid #86efac}
+  .mode-mini{font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:10px}
+  .mode-mini .on{color:var(--accent);font-weight:800}
+  .sc-metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+  .metric{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+  .metric.wide{grid-column:1 / -1;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:10px 12px}
+  .metric .m-label{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px}
+  .metric .m-val{font-size:19px;font-weight:800;letter-spacing:-.02em}
+  .metric .m-val small{font-size:11.5px;font-weight:700;color:var(--muted);margin-left:2px}
+  .metric.wide .m-label{margin:0}
+  .metric.wide .m-val{font-size:15px}
+  .metric .m-sub{font-size:11.5px;font-weight:700;color:var(--muted)}
+  .metric .m-sub.warn{color:#b45309}
+  .empty-state{
+    grid-column:1 / -1;background:var(--card);border:1px dashed #cbd5e1;border-radius:var(--r);
+    padding:28px 18px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.7;
+  }
+  .foot-note{text-align:center;font-size:12px;color:var(--muted);margin-top:22px}
+  @media(max-width:560px){
+    .stats{grid-template-columns:1fr 1fr}
+    .stat:last-child{grid-column:1 / -1}
+    .banner h1{font-size:19px}
+    .mode-hint{width:100%;margin-left:0}
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🎨 콘텐츠 스튜디오 <span class="badge" id="ver-badge">코칭 보드 v1.3</span></div>
+    <a class="top-link" href="index.html">← 학생 앱</a>
+  </header>
+
+  <main class="wrap">
+    <section class="banner">
+      <div class="banner-head">
+        <div>
+          <h1>발행 현황 코칭 보드</h1>
+          <p>수강생별 이번 주 발행과 3일 이상 멈춘 분을 한눈에 챙깁니다.</p>
+        </div>
+        <span class="conn-pill sample" id="conn-pill">샘플 데이터</span>
+      </div>
+      <div class="meta-row">
+        <span id="range-label">이번 주 기준을 불러오는 중…</span>
+        <span id="today-label"></span>
+      </div>
+    </section>
+
+    <div class="mode-bar" id="mode-bar" role="group" aria-label="모드별 필터">
+      <div class="mode-chips">
+        <button type="button" class="mode-chip active" data-mode="all" aria-pressed="true">전체 <b id="mode-count-all">—</b></button>
+        <button type="button" class="mode-chip" data-mode="marketing" aria-pressed="false">마케팅 <b id="mode-count-marketing">—</b></button>
+        <button type="button" class="mode-chip" data-mode="affiliate" aria-pressed="false">브랜드 커넥트·제휴 <b id="mode-count-affiliate">—</b></button>
+      </div>
+      <span class="mode-hint" id="mode-hint"></span>
+    </div>
+
+    <div class="notice" id="notice" hidden></div>
+
+    <section class="stats" aria-label="요약">
+      <div class="stat"><span id="stat-total-label">전체 수강생</span><b id="stat-total">—</b></div>
+      <div class="stat accent"><span>이번 주 발행</span><b id="stat-week">—</b></div>
+      <div class="stat warn"><span>⚠️ 3일+ 미발행</span><b id="stat-stale">—</b></div>
+    </section>
+
+    <div class="list-head">
+      <div>
+        <h2>수강생 현황</h2>
+        <p id="list-sub">불러오는 중…</p>
+      </div>
+      <button class="refresh-btn" id="refresh-btn" type="button">🔄 새로고침</button>
+    </div>
+
+    <section class="student-grid" id="student-grid" aria-live="polite">
+      <div class="empty-state">불러오는 중…</div>
+    </section>
+
+    <div class="foot-note">콘텐츠 스튜디오 v1.3 · 0원 구조 · Google Sheet + Apps Script Web App · 5분마다 자동 새로고침</div>
+  </main>
+
+<script>
+  /* ── 대표님·박팀장님용 코칭 보드: GET ?action=summary 집계 + 모드별 필터 ── */
+  var CFG = window.CLIP_STUDIO_CONFIG || {};
+  var STALE_DAYS_DEFAULT = 3;
+  var state = { loading: false, mode: 'sample', payload: null, students: [], meta: null, selectedMode: 'all' };
+
+  function configVersion(){ return String(CFG.version || 'v1.3'); }
+  function getEndpoint(){ return String(CFG.endpoint || '').trim(); }
+  function pad2(n){ return (n < 10 ? '0' : '') + n; }
+
+  function kstTodayKey(){
+    var d = new Date(Date.now() + 9 * 3600 * 1000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function addDaysKey(key, delta){
+    var p = key.split('-').map(Number);
+    var t = new Date(Date.UTC(p[0], p[1] - 1, p[2] + delta));
+    return t.getUTCFullYear() + '-' + pad2(t.getUTCMonth() + 1) + '-' + pad2(t.getUTCDate());
+  }
+  function weekStartKey(todayKey){
+    var p = todayKey.split('-').map(Number);
+    var d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    var offset = (d.getUTCDay() + 6) % 7; /* 월요일 시작 */
+    return addDaysKey(todayKey, -offset);
+  }
+  function diffDays(fromKey, toKey){
+    var a = fromKey.split('-').map(Number), b = toKey.split('-').map(Number);
+    var ta = Date.UTC(a[0], a[1] - 1, a[2]);
+    var tb = Date.UTC(b[0], b[1] - 1, b[2]);
+    return Math.max(0, Math.round((tb - ta) / 86400000));
+  }
+  function esc(s){
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function(c){
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+  }
+  function toNum(v){
+    var n = Number(v);
+    return isFinite(n) ? n : 0;
+  }
+
+  function buildUrl(base, params){
+    var qs = Object.keys(params || {}).filter(function(k){
+      return params[k] !== undefined && params[k] !== null;
+    }).map(function(k){
+      return encodeURIComponent(k) + '=' + encodeURIComponent(String(params[k]));
+    }).join('&');
+    if(!qs) return base;
+    return base + (base.indexOf('?') >= 0 ? '&' : '?') + qs;
+  }
+
+  var jsonpSeq = 0;
+  function jsonpGet(base, params, timeoutMs){
+    return new Promise(function(resolve, reject){
+      var cb = '__clipAdminJsonp_' + (++jsonpSeq) + '_' + Date.now();
+      var merged = {};
+      Object.keys(params || {}).forEach(function(k){ merged[k] = params[k]; });
+      merged.callback = cb;
+      merged._ = String(Date.now());
+      var script = document.createElement('script');
+      var finished = false;
+      var timer = setTimeout(function(){ finish(); reject({ code:'timeout', message:'서버 응답 시간이 초과됐어요.' }); }, timeoutMs || 12000);
+      function finish(){
+        if(timer) clearTimeout(timer);
+        try { delete window[cb]; } catch(e){ window[cb] = undefined; }
+        if(script.parentNode) script.parentNode.removeChild(script);
+      }
+      window[cb] = function(data){
+        if(finished) return; finished = true; finish();
+        if(data && data.ok) resolve(data);
+        else reject({ code:(data && data.code) || 'api_error', message:(data && data.message) || '서버가 요청을 거절했어요.' });
+      };
+      script.onerror = function(){
+        if(finished) return; finished = true; finish();
+        reject({ code:'network', message:'서버에 연결하지 못했어요.' });
+      };
+      script.src = buildUrl(base, merged);
+      document.head.appendChild(script);
+    });
+  }
+
+  function getJson(base, params, timeoutMs){
+    return new Promise(function(resolve, reject){
+      var settled = false;
+      var ctrl = null, timer = null;
+      var opts = { method:'GET', cache:'no-store', credentials:'omit', redirect:'follow' };
+      if(window.AbortController){
+        ctrl = new AbortController();
+        opts.signal = ctrl.signal;
+        timer = setTimeout(function(){ try { ctrl.abort(); } catch(e){} }, timeoutMs || 12000);
+      }
+      function clearTimer(){ if(timer) clearTimeout(timer); }
+      function fallbackToJsonp(){
+        if(settled) return;
+        jsonpGet(base, params, timeoutMs || 12000).then(function(data){
+          if(settled) return; settled = true; resolve(data);
+        }, function(err){
+          if(settled) return; settled = true; reject(err);
+        });
+      }
+      fetch(buildUrl(base, params), opts).then(function(res){
+        if(!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      }).then(function(txt){
+        clearTimer();
+        if(settled) return;
+        var data;
+        try { data = JSON.parse(txt); } catch(e){ fallbackToJsonp(); return; }
+        settled = true;
+        if(data && data.ok) resolve(data);
+        else reject({ code:(data && data.code) || 'api_error', message:(data && data.message) || '서버가 요청을 거절했어요.' });
+      }).catch(function(){
+        clearTimer();
+        fallbackToJsonp();
+      });
+    });
+  }
+
+  function makeModeStat(active, thisWeek, total, lastKey, days, stale){
+    return {
+      active: !!active,
+      thisWeek: thisWeek,
+      total: total,
+      lastPublishDate: lastKey || '',
+      daysSinceLast: days,
+      stale: !!stale
+    };
+  }
+  function inactiveModeStat(){
+    return { active:false, thisWeek:0, total:0, lastPublishDate:'', daysSinceLast:null, stale:false };
+  }
+
+  function makeSampleData(){
+    var today = kstTodayKey();
+    var weekStart = weekStartKey(today);
+    var samples = [
+      {
+        studentId:'stu_sample01', nickname:'꽃집사장님', thisWeek:2, total:9, lastPublishDate:today, daysSinceLast:0, stale:false,
+        byMode: {
+          marketing: makeModeStat(true, 1, 6, today, 0, false),
+          affiliate: makeModeStat(true, 1, 3, addDaysKey(today, -1), 1, false)
+        }
+      },
+      {
+        studentId:'stu_sample02', nickname:'동네빵집', thisWeek:1, total:4, lastPublishDate:addDaysKey(today, -1), daysSinceLast:1, stale:false,
+        byMode: {
+          marketing: makeModeStat(true, 1, 4, addDaysKey(today, -1), 1, false),
+          affiliate: inactiveModeStat()
+        }
+      },
+      {
+        studentId:'stu_sample03', nickname:'수선집형님', thisWeek:0, total:7, lastPublishDate:addDaysKey(today, -5), daysSinceLast:5, stale:true,
+        byMode: {
+          marketing: makeModeStat(true, 0, 5, addDaysKey(today, -5), 5, true),
+          affiliate: makeModeStat(true, 0, 2, addDaysKey(today, -6), 6, true)
+        }
+      },
+      {
+        studentId:'stu_sample04', nickname:'정육점마님', thisWeek:3, total:14, lastPublishDate:today, daysSinceLast:0, stale:false,
+        byMode: {
+          marketing: makeModeStat(true, 2, 10, addDaysKey(today, -2), 2, false),
+          affiliate: makeModeStat(true, 1, 4, today, 0, false)
+        }
+      },
+      {
+        studentId:'stu_sample05', nickname:'새로오신분', thisWeek:0, total:0, lastPublishDate:'', daysSinceLast:null, stale:true,
+        byMode: {
+          marketing: makeModeStat(true, 0, 0, '', null, true),
+          affiliate: inactiveModeStat()
+        }
+      }
+    ];
+    return {
+      sample: true,
+      today: today,
+      weekStart: weekStart,
+      staleDays: STALE_DAYS_DEFAULT,
+      generatedAt: new Date().toISOString(),
+      students: samples
+    };
+  }
+
+  function normalizeModeStat(raw, staleDays, todayKey){
+    if(!raw || typeof raw !== 'object' || raw.active !== true){
+      return { active:false, thisWeek:0, total:0, lastPublishDate:'', daysSinceLast:null, stale:false };
+    }
+    var last = String(raw.lastPublishDate || '').slice(0, 10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(last)) last = '';
+    var days = (raw.daysSinceLast === undefined || raw.daysSinceLast === null || raw.daysSinceLast === '') ? null : toNum(raw.daysSinceLast);
+    if(last){ if(days === null) days = diffDays(last, todayKey); }
+    else { days = null; }
+    var stale = last ? (days >= staleDays) : true;
+    return {
+      active: true,
+      thisWeek: toNum(raw.thisWeek),
+      total: toNum(raw.total),
+      lastPublishDate: last,
+      daysSinceLast: days,
+      stale: stale
+    };
+  }
+
+  function normalizeStudent(s, staleDays, todayKey){
+    s = s || {};
+    var thisWeek = toNum(s.thisWeek !== undefined ? s.thisWeek : s.weekCount);
+    var total = toNum(s.total !== undefined ? s.total : (s.totalCount !== undefined ? s.totalCount : s.totalPublish));
+    var last = String(s.lastPublishDate || s.lastDate || s.lastPublishAt || '').slice(0, 10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(last)) last = '';
+    var days = (s.daysSinceLast === undefined || s.daysSinceLast === null || s.daysSinceLast === '') ? null : toNum(s.daysSinceLast);
+    if(last){ if(days === null) days = diffDays(last, todayKey); }
+    else { days = null; }
+    var stale = last ? (days >= staleDays) : true;
+
+    var base = {
+      studentId: String(s.studentId || ''),
+      nickname: String(s.nickname || '닉네임 없음'),
+      thisWeek: thisWeek,
+      total: total,
+      lastPublishDate: last,
+      daysSinceLast: days,
+      stale: stale
+    };
+
+    var mb = s.byMode;
+    if(mb && typeof mb === 'object' && (mb.marketing || mb.affiliate)){
+      base.byMode = {
+        marketing: normalizeModeStat(mb.marketing, staleDays, todayKey),
+        affiliate: normalizeModeStat(mb.affiliate, staleDays, todayKey)
+      };
+    } else {
+      /* 구버전 응답 호환: 모드 정보가 없으면 전체 활동을 마케팅으로 본다 */
+      base.byMode = {
+        marketing: {
+          active: true, thisWeek: thisWeek, total: total, lastPublishDate: last,
+          daysSinceLast: days, stale: stale
+        },
+        affiliate: inactiveModeStat()
+      };
+    }
+    return base;
+  }
+
+  function buildViewStudent(s, mode){
+    var src = mode === 'all' ? s : s.byMode[mode];
+    return {
+      studentId: s.studentId,
+      nickname: s.nickname,
+      thisWeek: src.thisWeek,
+      total: src.total,
+      lastPublishDate: src.lastPublishDate,
+      daysSinceLast: src.daysSinceLast,
+      stale: src.stale,
+      byMode: s.byMode
+    };
+  }
+
+  function sortViews(list){
+    return list.sort(function(a, b){
+      if(a.stale !== b.stale) return a.stale ? -1 : 1;
+      var ad = a.daysSinceLast === null ? 9999 : a.daysSinceLast;
+      var bd = b.daysSinceLast === null ? 9999 : b.daysSinceLast;
+      if(ad !== bd){
+        if(a.stale) return bd - ad; /* 오래 멈춘 학생 먼저 */
+        return ad - bd; /* 최근 발행 학생 먼저 */
+      }
+      if(a.thisWeek !== b.thisWeek) return b.thisWeek - a.thisWeek;
+      return String(a.nickname).localeCompare(String(b.nickname), 'ko');
+    });
+  }
+
+  function studentCardHtml(v, staleDays, selectedMode){
+    var isStale = !!v.stale;
+    var badge = isStale
+      ? '<span class="status-badge warn">' + (v.daysSinceLast === null ? '⚠️ 발행 기록 없음' : '⚠️ ' + v.daysSinceLast + '일 미발행') + '</span>'
+      : '<span class="status-badge ok">✓ 양호</span>';
+    var lastDate = v.lastPublishDate ? esc(v.lastPublishDate) : '—';
+    var lastSub = '';
+    if(v.lastPublishDate && v.daysSinceLast !== null){
+      lastSub = v.daysSinceLast === 0 ? '오늘' : (v.daysSinceLast + '일 전');
+      if(isStale) lastSub += ' · 기준 ' + staleDays + '일 초과';
+    } else if(!v.lastPublishDate){
+      lastSub = '아직 발행 기록 없음';
+    }
+
+    var mm = v.byMode.marketing, am = v.byMode.affiliate;
+    var miniParts = [];
+    if(mm.active) miniParts.push('<span class="' + (selectedMode === 'marketing' ? 'on' : '') + '">마케팅 ' + mm.total + '건</span>');
+    if(am.active) miniParts.push('<span class="' + (selectedMode === 'affiliate' ? 'on' : '') + '">제휴 ' + am.total + '건</span>');
+    var modeMini = miniParts.length ? '<div class="mode-mini">' + miniParts.join(' · ') + '</div>' : '';
+
+    return '' +
+      '<article class="student-card ' + (isStale ? 'warn' : 'ok') + '">' +
+        '<div class="sc-head">' +
+          '<div><h3>' + esc(v.nickname) + '</h3><span class="sid">' + esc(v.studentId) + '</span></div>' +
+          badge +
+        '</div>' +
+        modeMini +
+        '<div class="sc-metrics">' +
+          '<div class="metric"><span class="m-label">이번 주 발행</span><b class="m-val">' + v.thisWeek + '<small>건</small></b></div>' +
+          '<div class="metric"><span class="m-label">누적 발행</span><b class="m-val">' + v.total + '<small>건</small></b></div>' +
+          '<div class="metric wide"><span class="m-label">마지막 발행일</span><b class="m-val">' + lastDate + '</b><span class="m-sub' + (isStale ? ' warn' : '') + '">' + esc(lastSub) + '</span></div>' +
+        '</div>' +
+      '</article>';
+  }
+
+  function renderModeBar(allStudents){
+    var counts = { all: allStudents.length, marketing: 0, affiliate: 0 };
+    var week = { marketing: 0, affiliate: 0 };
+    for(var i = 0; i < allStudents.length; i++){
+      var s = allStudents[i];
+      if(s.byMode.marketing.active){ counts.marketing++; week.marketing += s.byMode.marketing.thisWeek; }
+      if(s.byMode.affiliate.active){ counts.affiliate++; week.affiliate += s.byMode.affiliate.thisWeek; }
+    }
+    document.getElementById('mode-count-all').textContent = counts.all + '명';
+    document.getElementById('mode-count-marketing').textContent = counts.marketing + '명';
+    document.getElementById('mode-count-affiliate').textContent = counts.affiliate + '명';
+    document.getElementById('mode-hint').textContent = '이번 주 · 마케팅 ' + week.marketing + '건 · 제휴 ' + week.affiliate + '건';
+    document.querySelectorAll('.mode-chip').forEach(function(btn){
+      var on = btn.getAttribute('data-mode') === state.selectedMode;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function renderView(){
+    if(!state.meta) return;
+    var meta = state.meta;
+    var mode = state.selectedMode;
+    var modeLabel = mode === 'all' ? '전체' : (mode === 'marketing' ? '마케팅' : '브랜드 커넥트·제휴');
+    var views = [];
+    for(var i = 0; i < state.students.length; i++){
+      var s = state.students[i];
+      if(mode !== 'all' && !s.byMode[mode].active) continue;
+      views.push(buildViewStudent(s, mode));
+    }
+    views = sortViews(views);
+
+    var staleCount = 0, weekSum = 0;
+    for(var j = 0; j < views.length; j++){
+      if(views[j].stale) staleCount++;
+      weekSum += views[j].thisWeek;
+    }
+    document.getElementById('stat-total-label').textContent = mode === 'all' ? '전체 수강생' : (mode === 'marketing' ? '마케팅 수강생' : '제휴 수강생');
+    document.getElementById('stat-total').textContent = views.length + '명';
+    document.getElementById('stat-week').textContent = weekSum + '건';
+    document.getElementById('stat-stale').textContent = staleCount + '명';
+
+    var now = new Date();
+    document.getElementById('list-sub').textContent = meta.today + ' 기준 · ' + modeLabel + ' ' + views.length + '명 · 마지막 갱신 ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds());
+
+    var grid = document.getElementById('student-grid');
+    if(!views.length){
+      if(state.students.length && mode !== 'all'){
+        grid.innerHTML = '<div class="empty-state"><b>' + esc(modeLabel) + '</b> 활동이 있는 수강생이 아직 없어요.<br>다른 모드를 선택하거나 <b>전체</b>로 돌아가 보세요.</div>';
+      } else {
+        grid.innerHTML = '<div class="empty-state">아직 코칭 보드에 공유된 수강생 기록이 없어요.<br>학생 앱에서 <b>닉네임</b>과 <b>발행 현황 코칭 보드 공유 동의</b>를 체크하면 여기에 나타납니다.</div>';
+      }
+      return;
+    }
+    grid.innerHTML = views.map(function(v){ return studentCardHtml(v, meta.staleDays, mode); }).join('');
+  }
+
+  function renderBoard(payload, mode){
+    state.mode = mode;
+    state.payload = payload;
+    var staleDays = Number(payload.staleDays) || STALE_DAYS_DEFAULT;
+    var today = payload.today || kstTodayKey();
+    var weekStart = payload.weekStart || weekStartKey(today);
+    var raw = Array.isArray(payload.students) ? payload.students : [];
+    state.students = raw.map(function(s){ return normalizeStudent(s, staleDays, today); });
+    state.meta = { today: today, weekStart: weekStart, staleDays: staleDays };
+
+    var pill = document.getElementById('conn-pill');
+    var notice = document.getElementById('notice');
+    if(mode === 'sample'){
+      pill.className = 'conn-pill sample';
+      pill.textContent = '샘플 데이터 · 서버 미연결';
+      notice.hidden = false;
+      notice.className = 'notice sample';
+      notice.innerHTML = '<b>샘플 데이터</b>예요. 상단 <code>window.CLIP_STUDIO_CONFIG.endpoint</code>에 Apps Script 웹 앱 URL(<code>/exec</code>)을 넣으면 실제 수강생 현황이 여기에 표시돼요.';
+    } else {
+      pill.className = 'conn-pill live';
+      pill.textContent = '실시간 연결됨';
+      notice.hidden = true;
+      notice.className = 'notice';
+      notice.innerHTML = '';
+    }
+
+    document.getElementById('range-label').textContent = '이번 주: ' + weekStart + ' ~ ' + today + ' (월요일 시작) · 기준 ' + staleDays + '일 미발행';
+    document.getElementById('today-label').textContent = '오늘 ' + today;
+    document.getElementById('mode-bar').hidden = false;
+    renderModeBar(state.students);
+    renderView();
+  }
+
+  function renderError(err){
+    var msg = (err && err.message) || '서버에 연결하지 못했어요.';
+    var pill = document.getElementById('conn-pill');
+    pill.className = 'conn-pill error';
+    pill.textContent = '연결 실패';
+    var notice = document.getElementById('notice');
+    notice.hidden = false;
+    notice.className = 'notice error';
+    notice.innerHTML = '<b>코칭 보드를 불러오지 못했어요.</b> ' + esc(msg) + '<br>Apps Script 웹 앱 URL이 <code>/exec</code>로 끝나는지, 배포 액세스가 <b>모든 사용자</b>인지 확인한 뒤 <b>새로고침</b>을 눌러 주세요.';
+    document.getElementById('list-sub').textContent = '불러오지 못했어요';
+    document.getElementById('mode-bar').hidden = true;
+    document.getElementById('stat-total').textContent = '—';
+    document.getElementById('stat-week').textContent = '—';
+    document.getElementById('stat-stale').textContent = '—';
+    document.getElementById('student-grid').innerHTML = '<div class="empty-state">연결에 실패했어요.<br>위 안내를 확인하거나 <b>🔄 새로고침</b>을 눌러 다시 시도해 주세요.</div>';
+  }
+
+  function loadSummary(){
+    if(state.loading) return;
+    var btn = document.getElementById('refresh-btn');
+    var endpoint = getEndpoint();
+    if(!endpoint){
+      renderBoard(makeSampleData(), 'sample');
+      return;
+    }
+    state.loading = true;
+    btn.disabled = true;
+    btn.textContent = '불러오는 중…';
+    getJson(endpoint, { action: 'summary' }, 12000).then(function(res){
+      state.loading = false;
+      btn.disabled = false;
+      btn.textContent = '🔄 새로고침';
+      var d = res.data || {};
+      var today = d.today || kstTodayKey();
+      var payload = {
+        sample: false,
+        today: today,
+        weekStart: d.weekStart || weekStartKey(today),
+        staleDays: Number(d.staleDays) || STALE_DAYS_DEFAULT,
+        generatedAt: d.generatedAt || new Date().toISOString(),
+        students: Array.isArray(d.students) ? d.students : []
+      };
+      renderBoard(payload, 'live');
+    }).catch(function(err){
+      state.loading = false;
+      btn.disabled = false;
+      btn.textContent = '🔄 새로고침';
+      renderError(err);
+    });
+  }
+
+  function init(){
+    var badge = document.getElementById('ver-badge');
+    if(badge) badge.textContent = '코칭 보드 ' + configVersion();
+    document.getElementById('refresh-btn').addEventListener('click', loadSummary);
+    document.querySelectorAll('.mode-chip').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var next = btn.getAttribute('data-mode') || 'all';
+        state.selectedMode = (next === 'marketing' || next === 'affiliate') ? next : 'all';
+        if(state.meta && state.students.length >= 0 && state.mode !== 'error') renderView();
+        else {
+          document.querySelectorAll('.mode-chip').forEach(function(b){
+            var on = b.getAttribute('data-mode') === state.selectedMode;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+        }
+      });
+    });
+    loadSummary();
+    setInterval(function(){
+      if(getEndpoint() && !state.loading && !document.hidden) loadSummary();
+    }, 5 * 60 * 1000);
+  }
+  init();
+</script>
+</body>
+</html>
