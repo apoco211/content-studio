@@ -1,5 +1,5 @@
-/* 콘텐츠 스튜디오 v2.0 통합 작업실 — 1단계
-   한마디 제너레이터 · 블로그/카드뉴스 초안 편집 · 따라 읽는 3문장 녹음(MediaRecorder) · 멀티 계정 프리셋
+/* 콘텐츠 스튜디오 v2.0 작업실 (순수 웹앱 셸)
+   오늘 작업실 · 한마디 제너레이터 · 블로그/카드뉴스 초안 편집 · 따라 읽는 3문장 녹음(MediaRecorder) · 멀티 계정·설정
    외부 CDN 의존성 없음. 모든 상태는 이 브라우저 localStorage 에만 저장됩니다. */
 (function () {
   'use strict';
@@ -10,7 +10,8 @@
     blog: 'cs_v2_blog_v1',
     card: 'cs_v2_card_v1',
     shorts: 'cs_v2_shorts_v1',
-    accounts: 'cs_v2_accounts_v1'
+    accounts: 'cs_v2_accounts_v1',
+    recMeta: 'cs_v2_recmeta_v1'
   };
   var GEMINI_MODEL = 'gemini-2.5-flash';
   var GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/';
@@ -93,50 +94,69 @@
     window.setTimeout(function () { btn.textContent = orig; }, 1600);
   }
 
-  /* ── 탭 필터 ── */
-  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
-  var overview = byId('overview');
-  var mods = Array.prototype.slice.call(document.querySelectorAll('.module'));
-  var commons = Array.prototype.slice.call(document.querySelectorAll('.common-sec'));
-  var modHead = document.querySelector('#modules .sec-head');
-  var jumpCommon = Array.prototype.slice.call(document.querySelectorAll('.hero__jump [data-common]'));
-  var tabsBox = byId('tabs');
-  var modSec = byId('modules');
+  /* ── 웹앱 셸 내비게이션 (사이드바 · 모바일 드로어) ── */
+  var VIEW_META = {
+    home: { label: '🏠 오늘 작업실', doc: '오늘 작업실' },
+    gen: { label: '✨ 한마디 제너레이터', doc: '한마디 제너레이터' },
+    blog: { label: '📝 블로그', doc: '블로그' },
+    card: { label: '🃏 카드뉴스', doc: '카드뉴스' },
+    shorts: { label: '🎬 쇼츠 · 3문장 녹음', doc: '쇼츠 · 3문장 녹음' },
+    settings: { label: '⚙️ 멀티 계정 · 설정', doc: '멀티 계정 · 설정' }
+  };
+  var sideLinks = Array.prototype.slice.call(document.querySelectorAll('.side-link[data-view]'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('.view[data-panel]'));
+  var viewTitleEl = byId('viewTitle');
+  var sidebarEl = byId('sidebar');
+  var scrimEl = byId('drawerScrim');
+  var menuBtn = byId('menuBtn');
+  var drawerClose = byId('drawerClose');
+  var currentView = 'home';
 
-  function setFilter(f, doScroll) {
-    var isAll = f === 'all';
-    tabs.forEach(function (t) {
-      var on = t.getAttribute('data-filter') === f;
-      t.classList.toggle('is-active', on);
-      t.setAttribute('aria-selected', on ? 'true' : 'false');
-      if (on && tabsBox && tabsBox.scrollWidth > tabsBox.clientWidth) {
-        var r = t.getBoundingClientRect();
-        tabsBox.scrollLeft += (r.left - tabsBox.getBoundingClientRect().left) - 16;
-      }
+  function openDrawer() {
+    if (!sidebarEl) return;
+    sidebarEl.classList.add('is-open');
+    if (scrimEl) scrimEl.classList.add('is-open');
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', 'true');
+  }
+  function closeDrawer() {
+    if (!sidebarEl) return;
+    sidebarEl.classList.remove('is-open');
+    if (scrimEl) scrimEl.classList.remove('is-open');
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
+  }
+  if (menuBtn) menuBtn.addEventListener('click', function () {
+    if (sidebarEl && sidebarEl.classList.contains('is-open')) closeDrawer(); else openDrawer();
+  });
+  if (drawerClose) drawerClose.addEventListener('click', closeDrawer);
+  if (scrimEl) scrimEl.addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
+
+  function showView(name, opts) {
+    if (!VIEW_META[name]) name = 'home';
+    currentView = name;
+    sideLinks.forEach(function (b) {
+      var on = b.getAttribute('data-view') === name;
+      b.classList.toggle('is-active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
-    if (overview) overview.hidden = !isAll;
-    mods.forEach(function (m) { m.hidden = (!isAll && m.getAttribute('data-cat') !== f); });
-    /* 개별 탭에서는 기능 개요와 공통 섹션(동작 방식·원가 구분표·FAQ)을 숨깁니다.
-       하단 문의(#contact)는 그대로 보입니다. DOM에는 남아 있어 AI 크롤러는 전체 내용을 읽습니다. */
-    commons.forEach(function (sec) { sec.hidden = !isAll; });
-    if (modHead) modHead.hidden = !isAll;
-    jumpCommon.forEach(function (a) { a.hidden = !isAll; });
-    if (doScroll && modSec && modSec.scrollIntoView) {
-      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      modSec.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    panels.forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
+    if (viewTitleEl) viewTitleEl.textContent = VIEW_META[name].label;
+    document.title = '콘텐츠 스튜디오 v2.0 — ' + VIEW_META[name].doc;
+    closeDrawer();
+    if (name === 'home') renderDashboard();
+    if (name === 'blog') renderBlogAccount();
+    if (!opts || opts.scrollTop !== false) {
+      window.scrollTo(0, 0);
     }
   }
-  tabs.forEach(function (t) {
-    t.addEventListener('click', function () { setFilter(t.getAttribute('data-filter'), true); });
-  });
   document.addEventListener('click', function (e) {
-    var go = e.target.closest ? e.target.closest('[data-go]') : null;
-    if (go) { var f = go.getAttribute('data-go'); if (f) setFilter(f, true); }
-  });
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    var card = e.target.closest ? e.target.closest('.ov-card[data-go]') : null;
-    if (card && e.target === card) { e.preventDefault(); setFilter(card.getAttribute('data-go'), true); }
+    var go = e.target.closest ? e.target.closest('[data-view]') : null;
+    if (!go) return;
+    if (go.disabled || go.getAttribute('aria-disabled') === 'true') return;
+    var name = go.getAttribute('data-view');
+    if (!name || !VIEW_META[name]) return;
+    if (go.tagName === 'A') e.preventDefault();
+    showView(name);
   });
 
   /* ── 한마디 제너레이터 ── */
@@ -201,6 +221,10 @@
   var keySave = byId('genKeySave');
   var keyClear = byId('genKeyClear');
   var keyStatus = byId('genKeyStatus');
+  var setKeyInput = byId('setKeyInput');
+  var setKeySave = byId('setKeySave');
+  var setKeyClear = byId('setKeyClear');
+  var setKeyStatus = byId('setKeyStatus');
 
   function applyOuts(o) {
     ['say', 'blog', 'card', 'shorts'].forEach(function (k) {
@@ -268,32 +292,33 @@
     return k.slice(0, 4) + '••••••••' + k.slice(-4);
   }
   function renderKeyStatus() {
-    if (!keyStatus) return;
     var k = readRaw(LS.key) || '';
-    if (k) {
-      keyStatus.textContent = '저장된 키: ' + maskKey(k) + ' · 이 기기에만 저장됨(localStorage). 초안 생성 시 브라우저에서 Gemini API를 직접 호출합니다.';
-    } else {
-      keyStatus.textContent = '저장된 키 없음 · 내장 템플릿(0원)으로 동작합니다.';
-    }
+    var text = k
+      ? '저장된 키: ' + maskKey(k) + ' · 이 기기에만 저장됨(localStorage). 초안 생성 시 브라우저에서 Gemini API를 직접 호출합니다.'
+      : '저장된 키 없음 · 내장 템플릿(0원)으로 동작합니다.';
+    if (keyStatus) keyStatus.textContent = text;
+    if (setKeyStatus) setKeyStatus.textContent = text;
   }
-  if (keySave) {
-    keySave.addEventListener('click', function () {
-      var v = (keyInput && keyInput.value ? keyInput.value : '').trim();
-      if (!v) { if (keyInput) keyInput.focus(); toast('키를 입력하거나, 비워 두고 내장 템플릿(0원)으로 쓰세요'); return; }
-      writeRaw(LS.key, v);
-      if (keyInput) keyInput.value = '';
-      renderKeyStatus();
-      toast('제미나이 키를 이 기기에만 저장했습니다 (화면에는 끝 4자리만 표시)');
-    });
+  function saveKeyFrom(input) {
+    var v = (input && input.value ? input.value : '').trim();
+    if (!v) { if (input) input.focus(); toast('키를 입력하거나, 비워 두고 내장 템플릿(0원)으로 쓰세요'); return; }
+    writeRaw(LS.key, v);
+    if (keyInput) keyInput.value = '';
+    if (setKeyInput) setKeyInput.value = '';
+    renderKeyStatus();
+    toast('제미나이 키를 이 기기에만 저장했습니다 (화면에는 끝 4자리만 표시)');
   }
-  if (keyClear) {
-    keyClear.addEventListener('click', function () {
-      removeRaw(LS.key);
-      if (keyInput) keyInput.value = '';
-      renderKeyStatus();
-      toast('저장된 키를 지웠습니다. 내장 템플릿(0원)으로 동작합니다');
-    });
+  function clearKey() {
+    removeRaw(LS.key);
+    if (keyInput) keyInput.value = '';
+    if (setKeyInput) setKeyInput.value = '';
+    renderKeyStatus();
+    toast('저장된 키를 지웠습니다. 내장 템플릿(0원)으로 동작합니다');
   }
+  if (keySave) keySave.addEventListener('click', function () { saveKeyFrom(keyInput); });
+  if (setKeySave) setKeySave.addEventListener('click', function () { saveKeyFrom(setKeyInput); });
+  if (keyClear) keyClear.addEventListener('click', clearKey);
+  if (setKeyClear) setKeyClear.addEventListener('click', clearKey);
 
   function buildPrompt(st) {
     var biz = (st.biz || '').trim() || '가게 이름 미입력';
@@ -406,11 +431,12 @@
   /* ── 블로그 초안 편집기 ── */
   var blogState = (function () {
     var s = readJSON(LS.blog, null);
-    if (!s || typeof s !== 'object') return { title: '', body: '', disclosure: true, ts: 0 };
+    if (!s || typeof s !== 'object') return { title: '', body: '', disclosure: true, accountId: '', ts: 0 };
     return {
       title: typeof s.title === 'string' ? s.title : '',
       body: typeof s.body === 'string' ? s.body : '',
       disclosure: s.disclosure !== false,
+      accountId: typeof s.accountId === 'string' ? s.accountId : '',
       ts: s.ts || 0
     };
   })();
@@ -420,6 +446,8 @@
   var blogNoticePreview = byId('blogNoticePreview');
   var blogStatus = byId('blogStatus');
   var blogCopy = byId('blogCopy');
+  var blogAccount = byId('blogAccount');
+  var blogAccountHint = byId('blogAccountHint');
 
   function saveBlog() {
     blogState.ts = Date.now();
@@ -437,6 +465,34 @@
     if (blogBody) blogBody.value = blogState.body;
     if (blogDisclosure) blogDisclosure.checked = blogState.disclosure !== false;
     renderBlogNotice();
+  }
+  function renderBlogAccount() {
+    if (!blogAccount) return;
+    blogAccount.innerHTML = '';
+    accState.presets.forEach(function (p) {
+      var o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.name + ' · ' + p.platform;
+      blogAccount.appendChild(o);
+    });
+    if (accState.activeId) blogAccount.value = accState.activeId;
+    if (!blogAccount.value && accState.presets[0]) blogAccount.value = accState.presets[0].id;
+    var a = activeAccount();
+    if (blogAccountHint && a) {
+      blogAccountHint.textContent = '선택한 계정: ' + a.name + ' · ' + a.platform + (a.topic ? ' · 주제: ' + a.topic : '') + ' · 말투: ' + a.tone;
+    }
+  }
+  if (blogAccount) {
+    blogAccount.addEventListener('change', function () {
+      var id = blogAccount.value;
+      blogState.accountId = id;
+      saveBlog();
+      accState.activeId = id;
+      saveAccounts();
+      renderAccounts();
+      var a = activeAccount();
+      if (a) toast('블로그 계정 프리셋: ' + a.name + ' (' + a.platform + ')');
+    });
   }
   function blogFullText() {
     var title = (blogTitle ? blogTitle.value : '').trim();
@@ -674,9 +730,9 @@
   Array.prototype.slice.call(document.querySelectorAll('[data-inherit]')).forEach(function (btn) {
     btn.addEventListener('click', function () {
       var target = btn.getAttribute('data-inherit');
-      if (target === 'blog') { applyGenToBlog(true); setFilter('blog', true); }
-      else if (target === 'card') { applyGenToCard(true); setFilter('card', true); }
-      else if (target === 'shorts') { applyGenToShorts(true); setFilter('shorts', true); }
+      if (target === 'blog') { applyGenToBlog(true); showView('blog'); }
+      else if (target === 'card') { applyGenToCard(true); showView('card'); }
+      else if (target === 'shorts') { applyGenToShorts(true); showView('shorts'); }
     });
   });
 
@@ -696,6 +752,7 @@
   var recRecorder = null;
   var recChunks = [];
   var recUrl = null;
+  var recLiveMeta = null;
   var REC_MAX_SEC = 60;
 
   function setRecMsg(text) {
@@ -744,6 +801,7 @@
     recMeter.textContent = '● 00:' + pad2(sec) + ' — 3문장을 따라 읽어 보세요 · 다시 누르면 정지';
   }
   function resetRecResult() {
+    recLiveMeta = null;
     if (recUrl) { try { URL.revokeObjectURL(recUrl); } catch (e) {} recUrl = null; }
     if (recResult) recResult.hidden = true;
     if (recAudio) {
@@ -832,6 +890,8 @@
     var stamp = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '-' + pad2(now.getHours()) + pad2(now.getMinutes()) + pad2(now.getSeconds());
     var fileName = 'content-studio-voice-' + stamp + '.' + ext;
     recUrl = URL.createObjectURL(blob);
+    recLiveMeta = { ts: Date.now(), dur: dur, fileName: fileName, mime: mime, size: blob.size };
+    writeJSON(LS.recMeta, recLiveMeta);
     if (recResult) recResult.hidden = false;
     if (recAudio) { recAudio.src = recUrl; recAudio.hidden = false; }
     if (recDownload) {
@@ -877,6 +937,12 @@
     var activeId = s.activeId && list.some(function (p) { return p.id === s.activeId; }) ? s.activeId : list[0].id;
     return { presets: list, activeId: activeId };
   })();
+  /* 블로그에 저장된 계정 프리셋 선택이 있으면 그 계정을 활성으로 맞춥니다. */
+  if (blogState.accountId) {
+    for (var accInitI = 0; accInitI < accState.presets.length; accInitI++) {
+      if (accState.presets[accInitI].id === blogState.accountId) { accState.activeId = blogState.accountId; break; }
+    }
+  }
   var accEditingId = null;
   var accList = byId('accList');
   var accActiveSummary = byId('accActiveSummary');
@@ -961,6 +1027,7 @@
       row.appendChild(acts);
       accList.appendChild(row);
     });
+    renderBlogAccount();
   }
   function resetAccForm() {
     accEditingId = null;
@@ -1056,7 +1123,7 @@
   function updateToTop() {
     topTick = false;
     if (!toTop) return;
-    toTop.classList.toggle('is-show', window.scrollY > 360);
+    toTop.classList.toggle('is-show', window.scrollY > 120);
   }
   if (toTop) {
     window.addEventListener('scroll', function () {
@@ -1066,8 +1133,93 @@
     toTop.addEventListener('click', function () {
       var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
-      var logo = document.querySelector('.site-head .logo');
-      if (logo && logo.focus) logo.focus({ preventScroll: true });
+      var brand = document.querySelector('.brand');
+      if (brand && brand.focus) brand.focus({ preventScroll: true });
+    });
+  }
+
+  /* ── 오늘 작업실 대시보드 ── */
+  function fmtStamp(ts) {
+    var d = new Date(ts);
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function renderDashboard() {
+    var accCountEl = byId('dashAccCount');
+    if (!accCountEl) return;
+    var act = activeAccount();
+    accCountEl.textContent = accState.presets.length + '개';
+    var accSub = byId('dashAccSub');
+    if (accSub) accSub.textContent = act ? ('선택: ' + act.name + ' · ' + act.platform) : '';
+
+    var defOuts = localOuts({ sel: DEFAULT_SEL, biz: '' });
+    var genHas = !!((genState.biz || '').trim()) || genState.sel.who !== DEFAULT_SEL.who || genState.sel.thing !== DEFAULT_SEL.thing || genState.sel.tone !== DEFAULT_SEL.tone || !!(genState.outs && ['say', 'blog', 'card', 'shorts'].some(function (k) { return genState.outs[k] !== defOuts[k]; }));
+    var blogHas = !!(blogState.title || '').trim() || !!(blogState.body || '').trim();
+    var cardHas = cardState.slides.some(function (sl, i) { var t = (sl.text || '').trim(); return !!t && t !== DEFAULT_SLIDES[i]; });
+    var shortsHas = !!shortsState.fromGen || shortsState.lines.some(function (l, i) { return (l || '') !== DEFAULT_LINES[i]; });
+    var draftNames = [];
+    if (genHas) draftNames.push('한마디');
+    if (blogHas) draftNames.push('블로그');
+    if (cardHas) draftNames.push('카드뉴스');
+    if (shortsHas) draftNames.push('쇼츠');
+    var draftCount = byId('dashDraftCount');
+    if (draftCount) draftCount.textContent = draftNames.length + ' / 4';
+    var draftSub = byId('dashDraftSub');
+    if (draftSub) draftSub.textContent = draftNames.length ? ('저장됨: ' + draftNames.join(' · ')) : '아직 저장된 초안 없음';
+
+    var recStatus = byId('dashRecStatus');
+    var recSub = byId('dashRecSub');
+    var meta = recLiveMeta || readJSON(LS.recMeta, null);
+    if (recStatus) {
+      if (recLiveMeta) recStatus.textContent = '녹음 완료 · ' + recLiveMeta.dur + '초';
+      else if (meta && meta.ts) recStatus.textContent = '최근 녹음 · ' + (meta.dur || 1) + '초';
+      else recStatus.textContent = '아직 녹음 전';
+    }
+    if (recSub) {
+      if (recLiveMeta) recSub.textContent = '미리듣기·다운로드 가능 (이번 세션)';
+      else if (meta && meta.ts) recSub.textContent = fmtStamp(meta.ts) + ' · 새로고침 후에는 다시 녹음 필요';
+      else recSub.textContent = '쇼츠 · 3문장 녹음에서 시작';
+    }
+
+    var keySt = byId('dashKeyStatus');
+    var keySub = byId('dashKeySub');
+    var k = readRaw(LS.key) || '';
+    if (keySt) keySt.textContent = k ? 'Gemini 키 등록' : '내장 템플릿 (0원)';
+    if (keySub) keySub.textContent = k ? (maskKey(k) + ' · 브라우저 직접 호출') : '⚙ 설정에서 Gemini 키 추가 가능';
+
+    var box = byId('dashRecent');
+    if (!box) return;
+    box.innerHTML = '';
+    var rows = [
+      { k: '✨ 한마디 제너레이터', p: ((genState.biz || '').trim() || '우리 가게') + ' · ' + genState.sel.who + ' · ' + genState.sel.thing + ' · ' + genState.sel.tone, s: genHas ? '작성됨' : '기본값', live: genHas, view: 'gen' },
+      { k: '📝 블로그', p: blogHas ? ((blogState.title || '').trim() || (blogState.body || '').trim().slice(0, 48)) : '아직 비어 있음', s: blogHas ? '저장됨' : '비어 있음', live: blogHas, view: 'blog' },
+      { k: '🃏 카드뉴스', p: (cardState.slides[0].text || '').trim() || '아직 비어 있음', s: cardHas ? '저장됨' : '기본 슬라이드', live: cardHas, view: 'card' },
+      { k: '🎬 쇼츠 3문장', p: (shortsState.lines[0] || '').trim() || '기본 3문장', s: shortsHas ? '이어받음' : '기본 3문장', live: shortsHas, view: 'shorts' }
+    ];
+    rows.forEach(function (r) {
+      var row = document.createElement('div');
+      row.className = 'recent-row';
+      var main = document.createElement('div');
+      main.className = 'recent-row__main';
+      var kEl = document.createElement('div');
+      kEl.className = 'recent-row__k';
+      kEl.appendChild(document.createTextNode(r.k));
+      var b = document.createElement('span');
+      b.className = 'badge ' + (r.live ? 'badge--live' : 'badge--soft');
+      b.textContent = r.s;
+      kEl.appendChild(b);
+      var pEl = document.createElement('div');
+      pEl.className = 'recent-row__p';
+      pEl.textContent = r.p;
+      main.appendChild(kEl);
+      main.appendChild(pEl);
+      var open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'btn btn--sm recent-row__open';
+      open.setAttribute('data-view', r.view);
+      open.textContent = '열기 →';
+      row.appendChild(main);
+      row.appendChild(open);
+      box.appendChild(row);
     });
   }
 
@@ -1093,5 +1245,6 @@
   renderRecLines();
   resetAccForm();
   renderAccounts();
-  setFilter('all', false);
+  renderBlogAccount();
+  showView('home', { scrollTop: false });
 })();
