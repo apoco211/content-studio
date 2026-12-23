@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════
- * 콘텐츠 스튜디오 v1.3 (clip-studio) — Google Sheet + Apps Script 0원 백엔드
+ * 콘텐츠 스튜디오 v1.4 (content-studio) — Google Sheet + Apps Script 0원 백엔드
  * ═══════════════════════════════════════════════════════════════════════════
  *
  * ■ 구조 (전부 무료)
@@ -8,14 +8,19 @@
  *        ⇅  POST(fetch, text/plain) · GET(fetch 또는 JSONP callback)
  *   이 파일 (Apps Script 웹 앱, /exec)
  *        ⇅
- *   Google Sheet 탭 2개 (자동 생성)
- *     · requests : 제작 요청 큐
- *     · logs     : 발행 로그
+ *   Google Sheet 탭 (자동 생성)
+ *     · requests        : 제작 요청 큐 (v1.3 23열 유지)
+ *     · logs            : 발행 로그
+ *     · peers           : (v1.4 선택) 동료 소통 매칭 풀 — 강사/운영이 동의한 수강생 글을 채워 넣음
+ *     · peer_completions: (v1.4 선택) 동료 소통(등록 완료) 기록 — 날짜별 스냅샷 동기화
+ *     · accounts        : (v1.4 선택) 플랫폼별 다계정 설정 저장 (학생별 현재 목록으로 교체)
  *
  * ■ API 요약
- *   GET  ?action=summary                       → 수강생별 이번 주/누적 발행·마지막 발행일·3일 미발행 여부
+ *   GET  ?action=summary                       → 수강생별 이번 주/누적 발행·마지막 발행일·3일 미발행 여부 (+ v1.4 동료 소통 완료 요약)
  *   GET  ?action=queue&status=queued&limit=20  → 대기 요청 조회 (FIFO, 오래된 순)
  *   GET  ?action=status&requestId=req_...      → 개별 제작 요청 상태 (학생 앱 폴링용)
+ *   GET  ?action=peerMatches&studentId=...     → (v1.4) 동의 기반 기브앤테이크 매칭 5건 (본인 계정·계정명·최근 7일 완료 제외)
+ *   GET  ?action=accounts&studentId=...        → (v1.4) 저장된 다계정 설정 조회
  *   GET  ?action=ping                          → 연결 확인
  *   GET  &callback=함수명                      → JSONP 응답도 지원 (Apps Script GET CORS 우회)
  *   POST { action:"enqueue", studentId, nickname, topic, story, platforms, mode, disclosureAuto, outputType,
@@ -29,12 +34,16 @@
  *        aiDisclosureChecked(선택, v1.3): 네이버 AI 생성/보조 활용 표기 확인 체크 (true/false, 없으면 false)
  *   POST { action:"log_publish", logId, studentId, nickname, topic, requestId, platforms, mode, disclosureAuto, outputType, consent }
  *   POST { action:"update_status", requestId, status, mp4Url, caption, videoDurationSec, workerNote }
+ *   POST { action:"peerComplete", studentId, nickname, dateKey, completed:[{peerId, peerNickname, commentText}], consent }   (v1.4)
+ *        → 해당 학생·날짜(dateKey)의 완료 목록을 받은 그대로 교체(재전송·해제 모두 멱등). consent=true만 저장.
+ *   POST { action:"accounts", studentId, nickname, accounts:[{accountId?, platform, name, topic, tone, publishTime, dailyLimit, chromeProfile}], consent }  (v1.4)
+ *        → 해당 학생의 다계정 설정을 받은 목록으로 교체 저장. consent=true만 저장.
  *
  * ■ 원칙
  *   · consent(공유 동의)가 true인 데이터만 저장·집계합니다. (동의 안 하면 브라우저 로컬에만 기록)
  *   · 저장 항목: 닉네임·studentId·주제·대본·플랫폼·발행 시각뿐. 실명·전화번호·비밀번호는 받지 않습니다.
  *   · 시트 이름(requests/logs)은 바꾸지 마세요. (바꾸려면 CLIP_CONFIG도 함께 수정)
- *   · 기존 v1.0/v1.1/v1.2 시트 호환: 없는 헤더(outputType·sourceTypes·industry·keyword·bridgeLine·voiceClipName·aiDisclosureChecked)는 ensureSheet_가 오른쪽 끝에 자동으로 추가합니다.
+ *   · 기존 v1.0~v1.3 시트 호환: requests(23열)·logs(12열) 헤더·열 순서는 v1.3 그대로 두고, v1.4는 새 탭 3개(peers·peer_completions·accounts)만 추가합니다.
  *   · 배포: 확장 프로그램 → Apps Script → 배포 → 새 배포 → 웹 앱
  *           실행 계정 "나" / 액세스 "모든 사용자" → /exec URL 복사
  *           → index.html·admin.html 상단 CLIP_STUDIO_CONFIG.endpoint에 붙여넣기
@@ -44,9 +53,15 @@
 var CLIP_CONFIG = {
   REQUESTS_SHEET: 'requests',
   LOGS_SHEET: 'logs',
+  PEERS_SHEET: 'peers',
+  PEER_DONE_SHEET: 'peer_completions',
+  ACCOUNTS_SHEET: 'accounts',
   TZ: 'Asia/Seoul',
   STALE_DAYS: 3,
-  MAX_STORY: 5000
+  MAX_STORY: 5000,
+  PEER_TARGET: 5,
+  PEER_DEDUPE_DAYS: 7,
+  OWN_ACCOUNT_LABELS: ['블로그1', '블로그2', '블로그3']
 };
 
 var REQUEST_HEADERS = [
@@ -61,6 +76,23 @@ var LOG_HEADERS = [
   'mode', 'disclosureAuto', 'outputType', 'consent'
 ];
 
+/* v1.4 동료 소통 · 다계정 설정 (새 탭 3개 — 기존 requests 23열·logs 12열은 그대로) */
+var PEER_HEADERS = [
+  'peerId', 'createdAt', 'nickname', 'industry', 'title', 'url', 'draft',
+  'accountLabel', 'ownerStudentId', 'platform', 'active'
+];
+
+var PEER_DONE_HEADERS = [
+  'completionId', 'createdAt', 'updatedAt', 'dateKey', 'studentId', 'nickname',
+  'peerId', 'peerNickname', 'commentText', 'consent'
+];
+
+var ACCOUNT_HEADERS = [
+  'accountId', 'updatedAt', 'studentId', 'nickname', 'platform', 'accountName',
+  'topic', 'tone', 'publishTime', 'dailyLimit', 'chromeProfile', 'consent'
+];
+
+var VALID_ACCOUNT_PLATFORMS = ['naver_blog', 'youtube', 'instagram', 'threads'];
 var VALID_STATUSES = ['queued', 'processing', 'done', 'error', 'published'];
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -76,7 +108,9 @@ function doGet(e) {
     if (action === 'summary') out = handleSummary_();
     else if (action === 'queue') out = handleQueue_(p);
     else if (action === 'status') out = handleStatus_(p);
-    else if (action === 'ping') out = { ok: true, data: { service: 'content-studio-backend', version: 'v1.3', time: new Date().toISOString() } };
+    else if (action === 'peerMatches') out = handlePeerMatches_(p);
+    else if (action === 'accounts') out = handleAccountsGet_(p);
+    else if (action === 'ping') out = { ok: true, data: { service: 'content-studio-backend', version: 'v1.4', time: new Date().toISOString() } };
     else out = { ok: false, code: 'unknown_action', message: '지원하지 않는 action 입니다.' };
     return jsonOut_(out, callback);
   } catch (err) {
@@ -95,6 +129,8 @@ function doPost(e) {
     if (action === 'enqueue') out = handleEnqueue_(body);
     else if (action === 'log_publish') out = handleLogPublish_(body);
     else if (action === 'update_status') out = handleUpdateStatus_(body);
+    else if (action === 'peerComplete') out = handlePeerComplete_(body);
+    else if (action === 'accounts') out = handleAccountsSave_(body);
     else out = { ok: false, code: 'unknown_action', message: '지원하지 않는 action 입니다.' };
     return jsonOut_(out, callback);
   } catch (err) {
@@ -261,6 +297,99 @@ function handleUpdateStatus_(body) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   2-B. v1.4 동료 소통 · 다계정 설정 POST 처리
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/** 동료 소통 완료 기록 — 학생·날짜(dateKey) 기준 스냅샷 교체(재전송·해제 모두 멱등) */
+function handlePeerComplete_(body) {
+  if (!isTrue_(body.consent)) {
+    return { ok: false, code: 'no_consent', message: '동료 소통 참여에 동의한 경우에만 완료 기록을 저장합니다.' };
+  }
+  var nickname = cleanStr_(body.nickname, 40);
+  var studentId = cleanStr_(body.studentId, 80);
+  if (!nickname) return { ok: false, code: 'missing_nickname', message: '닉네임이 필요합니다.' };
+  if (!studentId) studentId = 'stu_' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
+  var today = Utilities.formatDate(new Date(), CLIP_CONFIG.TZ, 'yyyy-MM-dd');
+  var dateKey = cleanStr_(body.dateKey, 20);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) dateKey = today;
+  if (dateKey > today) dateKey = today; // 미래 날짜 방지
+  var items = normalizeCompleted_(body.completed);
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheets = ensurePeerSheets_();
+    deleteRowsByStudentDate_(sheets.peerDone, studentId, dateKey);
+    var iso = new Date().toISOString();
+    for (var i = 0; i < items.length; i++) {
+      appendObj_(sheets.peerDone, {
+        completionId: makeId_('peer'),
+        createdAt: iso,
+        updatedAt: iso,
+        dateKey: dateKey,
+        studentId: studentId,
+        nickname: nickname,
+        peerId: items[i].peerId,
+        peerNickname: items[i].peerNickname,
+        commentText: items[i].commentText,
+        consent: true
+      });
+    }
+    return {
+      ok: true,
+      data: {
+        dateKey: dateKey,
+        count: items.length,
+        done5: items.length >= CLIP_CONFIG.PEER_TARGET,
+        items: items
+      }
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 다계정 설정 저장 — 학생(studentId)의 현재 목록으로 교체 */
+function handleAccountsSave_(body) {
+  if (!isTrue_(body.consent)) {
+    return { ok: false, code: 'no_consent', message: '공유에 동의한 경우에만 계정 설정을 저장합니다.' };
+  }
+  var nickname = cleanStr_(body.nickname, 40);
+  var studentId = cleanStr_(body.studentId, 80);
+  if (!nickname) return { ok: false, code: 'missing_nickname', message: '닉네임이 필요합니다.' };
+  if (!studentId) studentId = 'stu_' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
+  var list = normalizeAccounts_(body.accounts);
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheets = ensurePeerSheets_();
+    deleteRowsByValue_(sheets.accounts, 'studentId', studentId);
+    var iso = new Date().toISOString();
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      appendObj_(sheets.accounts, {
+        accountId: a.accountId || makeId_('acc'),
+        updatedAt: iso,
+        studentId: studentId,
+        nickname: nickname,
+        platform: a.platform,
+        accountName: a.name,
+        topic: a.topic,
+        tone: a.tone,
+        publishTime: a.publishTime,
+        dailyLimit: a.dailyLimit,
+        chromeProfile: a.chromeProfile,
+        consent: true
+      });
+    }
+    return { ok: true, data: { studentId: studentId, count: list.length, accounts: list, updatedAt: iso } };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    3. GET 처리
    ═══════════════════════════════════════════════════════════════════════════ */
 
@@ -345,6 +474,32 @@ function handleSummary_() {
     }
   }
 
+  // 3) v1.4 동료 소통(peer_completions) 집계 — 탭이 있을 때만(없으면 건너뜀 · 기존 동작 그대로)
+  var peerStats = {};
+  var peerSheet = getSpreadsheet_().getSheetByName(CLIP_CONFIG.PEER_DONE_SHEET);
+  if (peerSheet && peerSheet.getLastRow() >= 2) {
+    var ph = getHeaders_(peerSheet);
+    var pvals = peerSheet.getRange(2, 1, peerSheet.getLastRow() - 1, ph.length).getValues();
+    for (var pi = 0; pi < pvals.length; pi++) {
+      var po = rowObj_(ph, pvals[pi]);
+      if (!isTrue_(po.consent)) continue;
+      var pname = cleanStr_(po.nickname, 40);
+      var psid = cleanStr_(po.studentId, 80);
+      if (!psid && !pname) continue;
+      var pst = ensureStudent_(psid, pname);
+      if (pname) pst.nickname = pname;
+      var pid = pst.studentId;
+      if (!peerStats[pid]) peerStats[pid] = { byDate: {}, total: 0, lastDate: '' };
+      var pdk = cleanStr_(po.dateKey, 20);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(pdk)) {
+        peerStats[pid].byDate[pdk] = (peerStats[pid].byDate[pdk] || 0) + 1;
+        if (!peerStats[pid].lastDate || pdk > peerStats[pid].lastDate) peerStats[pid].lastDate = pdk;
+      }
+      peerStats[pid].total += 1;
+    }
+  }
+  var peerSummary = { today: today, participantsToday: 0, done5Today: 0, totalCompletions: 0 };
+
   function modeStat_(bm) {
     if (!bm.active) {
       return { active: false, thisWeek: 0, total: 0, lastPublishDate: '', lastPublishAt: '', daysSinceLast: null, stale: false, warning: '' };
@@ -403,6 +558,19 @@ function handleSummary_() {
       daysSinceLast: daysSince,
       stale: stale,
       warning: warning,
+      peer: (function () {
+        var ps = peerStats[s.studentId] || { byDate: {}, total: 0, lastDate: '' };
+        var tc = ps.byDate[today] || 0;
+        if (tc > 0) peerSummary.participantsToday += 1;
+        if (tc >= CLIP_CONFIG.PEER_TARGET) peerSummary.done5Today += 1;
+        peerSummary.totalCompletions += ps.total;
+        return {
+          todayCount: tc,
+          done5Today: tc >= CLIP_CONFIG.PEER_TARGET,
+          lastPeerDate: ps.lastDate || '',
+          totalCompletions: ps.total
+        };
+      })(),
       byMode: { marketing: mm, affiliate: am }
     });
   });
@@ -427,6 +595,7 @@ function handleSummary_() {
       timezone: CLIP_CONFIG.TZ,
       count: out.length,
       modeSummary: modeSummary,
+      peerSummary: peerSummary,
       students: out
     }
   };
@@ -485,6 +654,68 @@ function handleStatus_(p) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   3-B. v1.4 GET 처리 — peerMatches · accounts
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/** 동의 기반 기브앤테이크 랜덤 매칭 — 본인 계정(블로그1·2·3 + 내 계정 설정 이름)·최근 7일 완료 동료 제외 */
+function handlePeerMatches_(p) {
+  var studentId = cleanStr_(p.studentId, 80);
+  var nickname = cleanStr_(p.nickname, 40);
+  var sheets = ensurePeerSheets_();
+  var today = Utilities.formatDate(new Date(), CLIP_CONFIG.TZ, 'yyyy-MM-dd');
+  var pool = readPeers_(sheets.peers);
+  var ownLabels = ownAccountLabelMap_(sheets.accounts, studentId);
+  var recent = recentCompletedPeerIds_(sheets.peerDone, studentId, today);
+
+  var candidates = [];
+  var ownExcluded = 0;
+  for (var i = 0; i < pool.length; i++) {
+    var peer = pool[i];
+    if (studentId && peer.ownerStudentId && peer.ownerStudentId === studentId) { ownExcluded++; continue; }
+    if (peer.accountLabel && ownLabels[peer.accountLabel]) { ownExcluded++; continue; }
+    candidates.push(peer);
+  }
+  var fresh = [], stale = [];
+  for (var j = 0; j < candidates.length; j++) {
+    if (recent[candidates[j].peerId]) stale.push(candidates[j]); else fresh.push(candidates[j]);
+  }
+  var picked = shuffle_(fresh);
+  if (picked.length < CLIP_CONFIG.PEER_TARGET) picked = picked.concat(shuffle_(stale));
+  var matches = picked.slice(0, CLIP_CONFIG.PEER_TARGET);
+  return {
+    ok: true,
+    data: {
+      dateKey: today,
+      poolSize: candidates.length,
+      ownExcluded: ownExcluded,
+      recentExcluded: stale.length,
+      target: CLIP_CONFIG.PEER_TARGET,
+      matches: matches
+    }
+  };
+}
+
+/** 저장된 다계정 설정 조회 (탭이 없으면 빈 목록) */
+function handleAccountsGet_(p) {
+  var studentId = cleanStr_(p.studentId, 80);
+  if (!studentId) return { ok: false, code: 'missing_student_id', message: 'studentId가 필요합니다.' };
+  var ss = getSpreadsheet_();
+  var sh = ss.getSheetByName(CLIP_CONFIG.ACCOUNTS_SHEET);
+  var out = [];
+  if (sh && sh.getLastRow() >= 2) {
+    var h = getHeaders_(sh);
+    var vals = sh.getRange(2, 1, sh.getLastRow() - 1, h.length).getValues();
+    for (var i = 0; i < vals.length; i++) {
+      var o = rowObj_(h, vals[i]);
+      if (!isTrue_(o.consent)) continue;
+      if (cleanStr_(o.studentId, 80) !== studentId) continue;
+      out.push(accountToJson_(o));
+    }
+  }
+  return { ok: true, data: { studentId: studentId, count: out.length, accounts: out } };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    4. 시트 준비 · 공통 도우미
    ═══════════════════════════════════════════════════════════════════════════ */
 
@@ -501,6 +732,201 @@ function ensureSheets_() {
     requests: ensureSheet_(ss, CLIP_CONFIG.REQUESTS_SHEET, REQUEST_HEADERS),
     logs: ensureSheet_(ss, CLIP_CONFIG.LOGS_SHEET, LOG_HEADERS)
   };
+}
+
+/* v1.4 새 탭 3개(peers·peer_completions·accounts) 준비 — requests·logs는 ensureSheets_ 그대로 */
+function ensurePeerSheets_() {
+  var ss = getSpreadsheet_();
+  var base = ensureSheets_();
+  return {
+    ss: ss,
+    requests: base.requests,
+    logs: base.logs,
+    peers: ensureSheet_(ss, CLIP_CONFIG.PEERS_SHEET, PEER_HEADERS),
+    peerDone: ensureSheet_(ss, CLIP_CONFIG.PEER_DONE_SHEET, PEER_DONE_HEADERS),
+    accounts: ensureSheet_(ss, CLIP_CONFIG.ACCOUNTS_SHEET, ACCOUNT_HEADERS)
+  };
+}
+
+function readPeers_(sh) {
+  var out = [];
+  var last = sh.getLastRow();
+  if (last < 2) return out;
+  var h = getHeaders_(sh);
+  var vals = sh.getRange(2, 1, last - 1, h.length).getValues();
+  for (var i = 0; i < vals.length; i++) {
+    var o = rowObj_(h, vals[i]);
+    var active = cleanStr_(o.active, 10).toLowerCase();
+    if (active === 'false' || active === 'n' || active === '0') continue;
+    var peerId = cleanStr_(o.peerId, 100);
+    var title = cleanStr_(o.title, 200);
+    if (!peerId || !title) continue;
+    out.push({
+      peerId: peerId,
+      nickname: cleanStr_(o.nickname, 40),
+      industry: cleanStr_(o.industry, 60),
+      title: title,
+      url: cleanStr_(o.url, 1000),
+      draft: cleanStr_(o.draft, 500),
+      accountLabel: cleanStr_(o.accountLabel, 60),
+      ownerStudentId: cleanStr_(o.ownerStudentId, 80),
+      platform: normalizeAccountPlatform_(o.platform || 'naver_blog')
+    });
+  }
+  return out;
+}
+
+function ownAccountLabelMap_(accountsSheet, studentId) {
+  var map = {};
+  var labels = CLIP_CONFIG.OWN_ACCOUNT_LABELS || [];
+  for (var i = 0; i < labels.length; i++) map[labels[i]] = true;
+  if (!studentId || !accountsSheet) return map;
+  var last = accountsSheet.getLastRow();
+  if (last < 2) return map;
+  var h = getHeaders_(accountsSheet);
+  var vals = accountsSheet.getRange(2, 1, last - 1, h.length).getValues();
+  for (var j = 0; j < vals.length; j++) {
+    var o = rowObj_(h, vals[j]);
+    if (!isTrue_(o.consent)) continue;
+    if (cleanStr_(o.studentId, 80) !== studentId) continue;
+    var name = cleanStr_(o.accountName, 60);
+    if (name) map[name] = true;
+  }
+  return map;
+}
+
+function recentCompletedPeerIds_(peerDoneSheet, studentId, todayKey) {
+  var map = {};
+  if (!studentId || !peerDoneSheet) return map;
+  var last = peerDoneSheet.getLastRow();
+  if (last < 2) return map;
+  var h = getHeaders_(peerDoneSheet);
+  var vals = peerDoneSheet.getRange(2, 1, last - 1, h.length).getValues();
+  for (var i = 0; i < vals.length; i++) {
+    var o = rowObj_(h, vals[i]);
+    if (!isTrue_(o.consent)) continue;
+    if (cleanStr_(o.studentId, 80) !== studentId) continue;
+    var dk = cleanStr_(o.dateKey, 20);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dk)) continue;
+    var diff = diffDaysKey_(dk, todayKey);
+    if (diff > 0 && diff < CLIP_CONFIG.PEER_DEDUPE_DAYS) {
+      var pid = cleanStr_(o.peerId, 100);
+      if (pid) map[pid] = true;
+    }
+  }
+  return map;
+}
+
+function shuffle_(list) {
+  var a = list.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function normalizeCompleted_(val) {
+  var arr = (Object.prototype.toString.call(val) === '[object Array]') ? val : [];
+  var out = [];
+  for (var i = 0; i < arr.length && out.length < 20; i++) {
+    var it = arr[i];
+    if (!it) continue;
+    if (typeof it === 'string') it = { peerId: it };
+    if (Object.prototype.toString.call(it) !== '[object Object]') continue;
+    var peerId = cleanStr_(it.peerId, 100);
+    if (!peerId) continue;
+    out.push({
+      peerId: peerId,
+      peerNickname: cleanStr_(it.peerNickname, 40),
+      commentText: cleanStr_(it.commentText, 500)
+    });
+  }
+  return out;
+}
+
+function normalizeAccountPlatform_(v) {
+  var s = cleanStr_(v, 30).toLowerCase();
+  if (s === 'blog') s = 'naver_blog';
+  return VALID_ACCOUNT_PLATFORMS.indexOf(s) !== -1 ? s : 'naver_blog';
+}
+
+function normalizeAccounts_(val) {
+  var arr = (Object.prototype.toString.call(val) === '[object Array]') ? val : [];
+  var out = [];
+  for (var i = 0; i < arr.length && out.length < 10; i++) {
+    var a = arr[i];
+    if (!a || Object.prototype.toString.call(a) !== '[object Object]') continue;
+    var name = cleanStr_(a.name !== undefined ? a.name : a.accountName, 40);
+    if (!name) continue;
+    var limit = parseInt(a.dailyLimit, 10);
+    if (!isFinite(limit) || limit < 1) limit = 1;
+    if (limit > 10) limit = 10;
+    out.push({
+      accountId: cleanStr_(a.accountId, 100),
+      platform: normalizeAccountPlatform_(a.platform),
+      name: name,
+      topic: cleanStr_(a.topic, 60),
+      tone: cleanStr_(a.tone, 60),
+      publishTime: cleanStr_(a.publishTime, 30),
+      dailyLimit: limit,
+      chromeProfile: cleanStr_(a.chromeProfile, 40)
+    });
+  }
+  return out;
+}
+
+function accountToJson_(o) {
+  var limit = parseInt(o.dailyLimit, 10);
+  if (!isFinite(limit) || limit < 1) limit = 1;
+  if (limit > 10) limit = 10;
+  return {
+    accountId: cleanStr_(o.accountId, 100),
+    platform: normalizeAccountPlatform_(o.platform),
+    name: cleanStr_(o.accountName !== undefined && o.accountName !== '' ? o.accountName : o.name, 40),
+    topic: cleanStr_(o.topic, 60),
+    tone: cleanStr_(o.tone, 60),
+    publishTime: cleanStr_(o.publishTime, 30),
+    dailyLimit: limit,
+    chromeProfile: cleanStr_(o.chromeProfile, 40)
+  };
+}
+
+/** studentId + dateKey가 모두 같은 행 삭제 (아래에서부터 — 행 번호 밀림 방지) */
+function deleteRowsByStudentDate_(sh, studentId, dateKey) {
+  var headers = getHeaders_(sh);
+  var cs = col_(headers, 'studentId');
+  var cd = col_(headers, 'dateKey');
+  if (cs < 1 || cd < 1) return 0;
+  var last = sh.getLastRow();
+  if (last < 2) return 0;
+  var vals = sh.getRange(2, 1, last - 1, headers.length).getValues();
+  var removed = 0;
+  for (var i = vals.length - 1; i >= 0; i--) {
+    if (String(vals[i][cs - 1]) === String(studentId) && String(vals[i][cd - 1]) === String(dateKey)) {
+      sh.deleteRow(i + 2);
+      removed++;
+    }
+  }
+  return removed;
+}
+
+/** 단일 컬럼 값이 같은 행 삭제 (아래에서부터) */
+function deleteRowsByValue_(sh, colName, value) {
+  var headers = getHeaders_(sh);
+  var c = col_(headers, colName);
+  if (c < 1) return 0;
+  var last = sh.getLastRow();
+  if (last < 2) return 0;
+  var vals = sh.getRange(2, 1, last - 1, headers.length).getValues();
+  var removed = 0;
+  for (var i = vals.length - 1; i >= 0; i--) {
+    if (String(vals[i][c - 1]) === String(value)) {
+      sh.deleteRow(i + 2);
+      removed++;
+    }
+  }
+  return removed;
 }
 
 function ensureSheet_(ss, name, headers) {

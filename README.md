@@ -1,12 +1,30 @@
-# 콘텐츠 스튜디오 (clip-studio) — v1.3 핫이슈↔내 사진 브리징 · 내 목소리 10초 · AI 활용 표기 (글 먼저 ↔ 바로 영상 2갈래 유지)
+# 콘텐츠 스튜디오 (content-studio) — v1.4 ⑤ 동료 소통(기브앤테이크 5건 매칭) · 플랫폼별 다계정 설정 (v1.3 기능 유지)
 
-소상공인 사장님이 오늘의 소재 하나로 **블로그 장문 원고 + 인스타 카드뉴스**를 먼저 뽑거나, **5단 대본 + 9:16 MP4 클립**을 바로 뽑을 수 있는 수강생용 PWA입니다. 로그인 확장·자동 게시 없이, **0원 구조(Google Sheet + Apps Script Web App)**로 제작 요청 큐와 발행 현황을 기록합니다.
+소상공인 사장님이 오늘의 소재 하나로 **블로그 장문 원고 + 인스타 카드뉴스**를 먼저 뽑거나, **5단 대본 + 9:16 MP4 클립**을 바로 뽑을 수 있는 수강생용 PWA입니다. 로그인 확장·자동 게시 없이, **0원 구조(Google Sheet + Apps Script Web App)**로 제작 요청 큐와 발행 현황을 기록합니다. v1.4에서 **⑤ 동료 소통(동의 기반 기브앤테이크 랜덤 5건 매칭)** 탭과 **플랫폼별 다계정 설정**이 추가됐습니다.
 
-- **학생 앱**: `index.html` → https://apoco211.github.io/clip-studio/
-- **코칭 보드(대표님·박팀장님)**: `admin.html` → https://apoco211.github.io/clip-studio/admin.html
+- **학생 앱**: `index.html` → https://apoco211.github.io/content-studio/
+- **코칭 보드(대표님·박팀장님)**: `admin.html` → https://apoco211.github.io/content-studio/admin.html
 - **0원 백엔드**: `backend/Code.gs` + 5분 세팅 가이드 `backend/README.md`
 - **합성 워커(사무실 PC)**: `worker/compose_clip.py` (edge-tts + FFmpeg 9.1)
-- 저장소·URL(`apoco211.github.io/clip-studio/`)은 v1.0 그대로 유지합니다. (브랜드명만 `콘텐츠 스튜디오`)
+- 저장소·URL(`apoco211.github.io/content-studio/`) 기준이며, `apoco211/clip-studio`(v1.3)는 그대로 유지합니다.
+
+## v1.4에서 달라진 점
+
+1. **`⑤ 동료 소통` 탭 추가 (기존 `①~④` 100% 보존)**
+   - 상단 `동료 소통(기브앤테이크) 참여에 동의합니다` 체크박스(`#peer-consent-cb`, 기본 체크) — **동의한 수강생끼리만** 매칭됩니다. 체크를 풀면 매칭 카드가 숨겨지고 다시 체크하면 이어집니다.
+   - **동의 기반 기브앤테이크 랜덤 5건 매칭** — 데모 데이터 `PEER_DEMO_POOL`(12곳) 내장. **본인 계정 `블로그1·블로그2·블로그3`(+내 계정 설정에 추가한 계정 이름) 자동 제외 · 최근 7일 동안 매칭된 동료 중복 제외** 안내를 상단에 표시합니다. (`clip_studio_peer_history_v1`에 날짜별 매칭 id 보관)
+   - 각 카드: 동료 닉네임·업종·글 제목 · **`[글 열어 보기 →]`** 링크(`target="_blank" rel="noopener noreferrer"`) · **수정 가능한 AI 댓글 초안 입력칸**(`textarea.peer-draft`, 복붙 대신 `1줄은 내 말로 다듬어 주세요` 안내) · **`[📋 초안 복사]`** 버튼 · **`[등록 완료]`** 체크박스.
+   - 상단 진행 바 **`오늘 소통 X/5`** — `5/5` 완료 시 **`✓ 내일 매칭 풀 자동 등록!`**(+ 초록 완료 배너), 미달 시 **`내일 자동 휴식 (다시 5개 채우면 복귀)`** 상태 문구. 체크 해제하면 바로 X/5로 돌아갑니다.
+   - 오늘 매칭·초안·완료 상태는 `localStorage` 키 `clip_studio_peer_v1`에 저장(날짜가 바뀌면 새로 뽑음). 상단 안전선 문구 **`본인 명의 계정끼리 상호 품앗이·공감 금지`** 항상 표시.
+   - 서버 연결(`endpoint` + 공유 동의) 시 `GET ?action=peerMatches` 로 매칭 후보를 받아오고(5건 이상일 때 사용, 아니면 데모 데이터), 완료 체크 시 `POST peerComplete`로 오늘 완료 목록을 동기화합니다.
+2. **플랫폼별 다계정 설정 (기본 1계정 초간단 · 펼침 확장)**
+   - 헤더 우측 **`⚙ 계정`** 버튼(또는 ⑤의 `⚙ 내 계정 설정`)을 누르면 **모달**이 열립니다. 기본 상태는 **`블로그1 / Default` 1계정**의 한 줄 요약만 보이고, `편집`을 누를 때만 상세 입력칸이 펼쳐집니다.
+   - **`+ 내 계정 추가`** 버튼 → 새 계정 폼: 플랫폼(**네이버 블로그 / 유튜브 브랜드채널 / 인스타그램 / 스레드**), 계정 이름, **주제 · 말투 · 발행 시간대 · 일일 상한 · PC 크롬 프로필** (datalist `Default` / `Profile Blog2` / `Profile Blog3` + 블로그 프리셋 버튼 `블로그1·Default`, `블로그2·Profile Blog2`, `블로그3·Profile Blog3`).
+   - 저장 시 `localStorage` 키 `clip_studio_accounts_v1`에 보관, 수정·삭제 가능(최소 1계정 유지). 서버 연결 시 `POST accounts`로 수강생별 목록을 교체 저장합니다.
+   - 모달 상단·⑤ 상단에 안전선 문구 **`본인 명의 계정끼리 상호 품앗이·공감 금지`** 필수 표시.
+3. **사소한 버그 수정** — `④` 탭 `AI 생성/보조 활용 표기 완료` 설명 줄의 선행 마침표(`. AI 이미지 대체…`) 제거.
+4. **백엔드 최소 확장**: `peerMatches` 조회 · `peerComplete` 기록 · `accounts` 저장 핸들러 추가. 새 탭 3개(`peers` · `peer_completions` · `accounts`)만 추가하며 **기존 v1.3 `requests` 23열 · `logs` 12열은 그대로**입니다. `summary` 응답에 수강생별 `peer` 요약·`peerSummary` 추가, `ping` `v1.4`.
+5. **버전 표기 `v1.4` 동기화** — `index.html` · `admin.html`(`🤝 동료 소통 5/5` 요약 1칸 추가) · `backend/Code.gs`(`ping`) · `README.md` · `backend/README.md`. `Pretendard` · `strategies.json` · `CLIP_STUDIO_CONFIG` · `①~④` 흐름·모드 스위치·발행 패널은 그대로입니다.
 
 ## v1.3에서 달라진 점
 
@@ -76,6 +94,8 @@
 4. **④ 완성·발행**에서 채널을 확인하고 발행 버튼 클릭 → `POST { action:"log_publish", ..., mode, disclosureAuto, outputType }` 로 발행 로그(`logs`)를 남기고, 오늘/누적 발행 수를 로컬에도 쌓습니다.
 5. **코칭 보드(`admin.html`)** → `GET ?action=summary` 로 수강생별 이번 주 발행 수 · 누적 발행 수 · 마지막 발행일 · 3일 미발행 경고 배지를 표시합니다. (v1.0 모드별 필터 `전체 / 마케팅 / 브랜드 커넥트·제휴` 그대로 유지)
 6. 사무실 PC 워커가 `GET ?action=queue` 로 요청을 받아 `worker/compose_clip.py`로 합성하고 `POST { action:"update_status", status:"done", mp4Url, caption }` 로 결과를 채웁니다.
+7. **⑤ 동료 소통**에서 오늘의 동료 글 5건을 받아 AI 댓글 초안을 1줄 내 말로 다듬고 `📋 초안 복사` → 앱에서 등록 → `등록 완료` 체크 → `오늘 소통 X/5` 진행 바가 5/5가 되면 `✓ 내일 매칭 풀 자동 등록!`으로 바뀝니다.
+8. **⚙ 계정**에서 플랫폼별 계정(블로그·유튜브 브랜드채널·인스타·스레드)의 주제·말투·발행 시간대·일일 상한·PC 크롬 프로필을 저장합니다. (기본 1계정 간단 보기 · `+ 내 계정 추가`로 펼침 확장)
 
 ## 설정 (한 곳)
 
@@ -83,11 +103,11 @@
 
 ```html
 <script>
-  window.CLIP_STUDIO_CONFIG = { endpoint: "", version: "v1.3" };
+  window.CLIP_STUDIO_CONFIG = { endpoint: "", version: "v1.4" };
 </script>
 ```
 
-- 비워 두면 데모/샘플 모드로 안전하게 동작합니다.
+- 비워 두면 데모/샘플 모드로 안전하게 동작합니다. (⑤ 동료 소통은 데모 매칭 데이터, 다계정 설정은 `localStorage` 저장)
 - `strategies.json`은 `index.html` 옆의 같은 이름 파일을 자동으로 불러옵니다. (다른 주소를 쓰려면 `CLIP_STUDIO_CONFIG.strategiesUrl`에 지정)
 - 세팅 방법은 [`backend/README.md`](backend/README.md)를 보세요.
 
@@ -96,14 +116,26 @@
 | 경로 | 설명 |
 |---|---|
 | `strategies.json` | v1.2 중앙 소재 소스 — `industry` / `hot_issue` / `hq_strategy` 카드(`title`·`hook`·`tag`·`industryHint`). `hq_strategy`만 고쳐 올리면 수강생 전원 ①번 탭에 동시 반영 |
-| `index.html` | 학생 앱 v1.3 — Pretendard·4탭·멀티 플랫폼 발행 패널 유지 + 글 먼저 ↔ 바로 영상 2갈래 + ① 소재 소스 3종 다중 선택 + ② 핫이슈↔내 사진 브리징 1줄·내 목소리 10초(선택) + ④ AI 활용 표기 확인 체크 |
-| `admin.html` | 대표님·박팀장님용 발행 현황 코칭 보드 (브랜드명 `콘텐츠 스튜디오`, 모드별 필터 유지) |
-| `backend/Code.gs` | Google Sheet + Apps Script 0원 백엔드 (`enqueue` / `log_publish` / `update_status` / `summary` / `queue` / `status`, `outputType`·`sourceTypes`·`industry`·`keyword`·`bridgeLine`·`voiceClipName`·`aiDisclosureChecked` 확장) |
+| `index.html` | 학생 앱 v1.4 — Pretendard·5탭(① 소재 ~ ⑤ 동료 소통)·멀티 플랫폼 발행 패널 유지 + ① 소재 소스 3종 다중 선택 + ② 핫이슈↔내 사진 브리징 1줄·내 목소리 10초(선택) + ④ AI 활용 표기 확인 체크 + **⑤ 동료 소통 랜덤 5건 매칭·AI 댓글 초안·오늘 소통 X/5 진행 바** + **⚙ 다계정 설정 모달** |
+| `admin.html` | 대표님·박팀장님용 발행 현황 코칭 보드 (브랜드명 `콘텐츠 스튜디오`, 모드별 필터 유지 + **🤝 동료 소통 5/5 요약 1칸**) |
+| `backend/Code.gs` | Google Sheet + Apps Script 0원 백엔드 (`enqueue` / `log_publish` / `update_status` / `summary` / `queue` / `status` + v1.4 `peerMatches` / `peerComplete` / `accounts`, `outputType`·`sourceTypes`·`industry`·`keyword`·`bridgeLine`·`voiceClipName`·`aiDisclosureChecked` 확장) |
 | `backend/README.md` | 5분 세팅 가이드 · API 레퍼런스 · 문제 해결 |
 | `worker/compose_clip.py` | 무음 9:16 MP4 + 대본 → edge-tts 음성 + FFmpeg `loudnorm=I=-16` 합성 스크립트 |
+
+## localStorage 키
+
+| 키 | 내용 |
+|---|---|
+| `clip_studio_profile_v1` | 닉네임·studentId·코칭 보드 공유 동의 |
+| `clip_studio_build_v1` · `clip_studio_requests_v1` · `clip_studio_logs_v1` | 최근 제작·제작 기록·발행 로그 |
+| `clip_studio_ui_v1` · `clip_studio_sources_v1` · `clip_studio_bridge_v1` | 모드 설정·소재 소스·브리징 1줄 |
+| `clip_studio_peer_v1` | (v1.4) 오늘의 동료 매칭 5건·AI 댓글 초안 수정값·등록 완료·참여 동의 |
+| `clip_studio_peer_history_v1` | (v1.4) 날짜별 매칭 id 기록 — 최근 7일 중복 제외용(30일 보관) |
+| `clip_studio_accounts_v1` | (v1.4) 플랫폼별 다계정 설정(주제·말투·발행 시간대·일일 상한·PC 크롬 프로필) |
 
 ## 원칙
 
 - 유료 서비스·서버 없음 (Google Sheet + Apps Script 무료 패턴).
 - 외부 자동 게시·알림 없음. 네이버 클립 발행은 사람의 수동 1탭을 유지합니다.
 - 공유 동의(consent)가 `true`인 닉네임·발행 기록만 서버에 저장합니다. 실명·전화번호는 수집하지 않습니다.
+- **본인 명의 계정끼리 상호 품앗이·공감 금지** — ⑤ 동료 소통은 타인의 글에만 댓글을 남기며, 본인 계정(블로그1·2·3)은 매칭에서 자동 제외됩니다.
