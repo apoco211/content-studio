@@ -13,7 +13,8 @@
     accounts: 'cs_v2_accounts_v1',
     recMeta: 'cs_v2_recmeta_v1',
     geo: 'cs_v2_geo_v1',
-    video: 'cs_v2_video_v1'
+    video: 'cs_v2_video_v1',
+    connect: 'cs_v2_connect_v1'
   };
   var GEMINI_MODEL = 'gemini-2.5-flash';
   var GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/';
@@ -148,7 +149,8 @@
     document.title = '콘텐츠 스튜디오 v2.0 — ' + VIEW_META[name].doc;
     closeDrawer();
     if (name === 'home') renderDashboard();
-    if (name === 'blog') renderBlogAccount();
+    if (name === 'settings') renderConnectUI();
+    if (name === 'blog') { renderBlogAccount(); renderQueue(); renderBgPreview(); }
     if (name === 'geo') renderGeoPreview();
     if (name === 'video') { renderVideoTabs(); drawPipCanvas(); drawScrCanvas(); }
     if (!opts || opts.scrollTop !== false) {
@@ -158,7 +160,10 @@
   document.addEventListener('click', function (e) {
     var go = e.target.closest ? e.target.closest('[data-view]') : null;
     if (!go) return;
-    if (go.disabled || go.getAttribute('aria-disabled') === 'true') return;
+    if (go.disabled || go.getAttribute('aria-disabled') === 'true') {
+      if (go.classList && go.classList.contains('is-locked')) toast('발급코드 권한이 OFF된 메뉴입니다. 설정에서 권한을 켜거나 코드를 해제하세요');
+      return;
+    }
     var name = go.getAttribute('data-view');
     if (!name || !VIEW_META[name]) return;
     if (go.tagName === 'A') e.preventDefault();
@@ -437,10 +442,11 @@
   /* ── 블로그 초안 편집기 ── */
   var blogState = (function () {
     var s = readJSON(LS.blog, null);
-    if (!s || typeof s !== 'object') return { title: '', body: '', disclosure: true, accountId: '', ts: 0 };
+    if (!s || typeof s !== 'object') return { title: '', body: '', tags: '', disclosure: true, accountId: '', ts: 0 };
     return {
       title: typeof s.title === 'string' ? s.title : '',
       body: typeof s.body === 'string' ? s.body : '',
+      tags: typeof s.tags === 'string' ? s.tags : '',
       disclosure: s.disclosure !== false,
       accountId: typeof s.accountId === 'string' ? s.accountId : '',
       ts: s.ts || 0
@@ -448,6 +454,7 @@
   })();
   var blogTitle = byId('blogTitle');
   var blogBody = byId('blogBody');
+  var blogTags = byId('blogTags');
   var blogDisclosure = byId('blogDisclosure');
   var blogNoticePreview = byId('blogNoticePreview');
   var blogStatus = byId('blogStatus');
@@ -469,6 +476,7 @@
   function renderBlog() {
     if (blogTitle) blogTitle.value = blogState.title;
     if (blogBody) blogBody.value = blogState.body;
+    if (blogTags) blogTags.value = blogState.tags || '';
     if (blogDisclosure) blogDisclosure.checked = blogState.disclosure !== false;
     renderBlogNotice();
   }
@@ -540,6 +548,7 @@
   }
   if (blogTitle) blogTitle.addEventListener('input', function () { blogState.title = blogTitle.value; saveBlog(); });
   if (blogBody) blogBody.addEventListener('input', function () { blogState.body = blogBody.value; saveBlog(); });
+  if (blogTags) blogTags.addEventListener('input', function () { blogState.tags = blogTags.value; saveBlog(); });
   if (blogDisclosure) {
     blogDisclosure.addEventListener('change', function () {
       blogState.disclosure = !!blogDisclosure.checked;
@@ -1034,6 +1043,7 @@
       accList.appendChild(row);
     });
     renderBlogAccount();
+    renderWizard();
   }
   function resetAccForm() {
     accEditingId = null;
@@ -3257,6 +3267,644 @@
     drawScrCanvas();
   }
 
+  /* ── 시트 연결 · 발급코드 권한 · 가입 위저드 · 동료 소통 5/5 · 백그라운드 자료 미리보기 (v2.0 최종) ── */
+  var PERM_DEFS = [
+    { key: 'blog', label: '블로그', view: 'blog' },
+    { key: 'card', label: '카드뉴스', view: 'card' },
+    { key: 'shorts', label: '쇼츠 · 3문장 녹음', view: 'shorts' },
+    { key: 'video', label: '영상 · PiP', view: 'video' },
+    { key: 'geo', label: 'GEO 홈페이지', view: 'geo' }
+  ];
+  function clampPeer(n) {
+    n = parseInt(n, 10);
+    if (!isFinite(n) || n < 0) return 0;
+    if (n > 5) return 5;
+    return n;
+  }
+  var connectState = (function () {
+    var s = readJSON(LS.connect, null);
+    if (!s || typeof s !== 'object') s = {};
+    var p = (s.permissions && typeof s.permissions === 'object') ? s.permissions : null;
+    var peer = (s.peer && typeof s.peer === 'object') ? s.peer : {};
+    return {
+      execUrl: typeof s.execUrl === 'string' ? s.execUrl : '',
+      code: typeof s.code === 'string' ? s.code : '',
+      codeActive: !!s.codeActive,
+      permissions: {
+        blog: p ? p.blog !== false : true,
+        card: p ? p.card !== false : true,
+        shorts: p ? p.shorts !== false : true,
+        video: p ? p.video !== false : true,
+        geo: p ? p.geo !== false : true
+      },
+      connected: !!s.connected,
+      lastTestAt: s.lastTestAt || 0,
+      lastTestMsg: typeof s.lastTestMsg === 'string' ? s.lastTestMsg : '',
+      queue: Array.isArray(s.queue) ? s.queue.filter(function (q) { return q && typeof q === 'object'; }) : [],
+      lastPayload: s.lastPayload && typeof s.lastPayload === 'object' ? s.lastPayload : null,
+      lastTransport: typeof s.lastTransport === 'string' ? s.lastTransport : '',
+      lastBadge: typeof s.lastBadge === 'string' ? s.lastBadge : '',
+      peer: { consent: !!peer.consent, given: clampPeer(peer.given), received: clampPeer(peer.received) },
+      ts: s.ts || 0
+    };
+  })();
+  function saveConnect() {
+    connectState.ts = Date.now();
+    writeJSON(LS.connect, connectState);
+  }
+  var sheetCard = byId('sheetCard');
+  var sheetBadge = byId('sheetBadge');
+  var sheetExecUrl = byId('sheetExecUrl');
+  var sheetSave = byId('sheetSave');
+  var sheetTest = byId('sheetTest');
+  var sheetClear = byId('sheetClear');
+  var sheetStatus = byId('sheetStatus');
+  var permCard = byId('permCard');
+  var permBadge = byId('permBadge');
+  var permCodeInput = byId('permCodeInput');
+  var permCodeApply = byId('permCodeApply');
+  var permCodeClear = byId('permCodeClear');
+  var permList = byId('permList');
+  var permStatus = byId('permStatus');
+  var wizardCard = byId('wizardCard');
+  var wizardProgressText = byId('wizardProgressText');
+  var wizardBar = byId('wizardBar');
+  var wizardBarFill = byId('wizardBarFill');
+  var wizardList = byId('wizardList');
+  var peerCard = byId('peerCard');
+  var peerBadge = byId('peerBadge');
+  var peerConsent = byId('peerConsent');
+  var peerGrid = byId('peerGrid');
+  var peerGiven = byId('peerGiven');
+  var peerReceived = byId('peerReceived');
+  var peerGivenAdd = byId('peerGivenAdd');
+  var peerReceivedAdd = byId('peerReceivedAdd');
+  var peerReset = byId('peerReset');
+  var peerStatus = byId('peerStatus');
+  var blogQueueSend = byId('blogQueueSend');
+  var blogQueueBadge = byId('blogQueueBadge');
+  var blogQueueNote = byId('blogQueueNote');
+  var blogQueuePreview = byId('blogQueuePreview');
+  var blogQueueCopy = byId('blogQueueCopy');
+  var blogQueueDownload = byId('blogQueueDownload');
+
+  function joinQuery(url, qs) { return url + (url.indexOf('?') >= 0 ? '&' : '?') + qs; }
+  function fetchJson(url, opts) {
+    return window.fetch(url, opts).then(function (r) {
+      return r.text().then(function (t) {
+        var d = null;
+        try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
+        return { ok: !!r.ok, status: r.status, data: d, raw: t };
+      });
+    });
+  }
+  function permDefForView(view) {
+    for (var i = 0; i < PERM_DEFS.length; i++) if (PERM_DEFS[i].view === view) return PERM_DEFS[i];
+    return null;
+  }
+  function parseDemoCode(code) {
+    var up = String(code || '').toUpperCase();
+    if (/(^|[-_ ,/])(ALL|전체)([-_ ,/]|$)/.test(up)) return { blog: true, card: true, shorts: true, video: true, geo: true };
+    var p = { blog: false, card: false, shorts: false, video: false, geo: false };
+    var hit = false;
+    function mark(re, key) { if (re.test(up)) { p[key] = true; hit = true; } }
+    mark(/블로그|BLOG/, 'blog');
+    mark(/카드|CARD/, 'card');
+    mark(/쇼츠|SHORTS/, 'shorts');
+    mark(/영상|PIP|VIDEO/, 'video');
+    mark(/GEO/, 'geo');
+    if (!hit) return { blog: true, card: true, shorts: true, video: false, geo: true };
+    return p;
+  }
+  function normalizePerms(obj) {
+    var out = {};
+    PERM_DEFS.forEach(function (d) {
+      out[d.key] = (obj && typeof obj === 'object' && d.key in obj) ? !!obj[d.key] : false;
+    });
+    return out;
+  }
+  function setPermStatus(text, isWarn) {
+    if (!permStatus) return;
+    permStatus.textContent = text || '';
+    permStatus.style.color = isWarn ? 'var(--warn)' : '';
+  }
+  function updatePermBadge() {
+    if (!permBadge) return;
+    if (!connectState.codeActive) {
+      permBadge.textContent = '기본 데모 — 전체 메뉴 열림';
+      permBadge.className = 'badge badge--soft';
+      return;
+    }
+    var off = 0;
+    PERM_DEFS.forEach(function (d) { if (!connectState.permissions[d.key]) off++; });
+    permBadge.textContent = off ? ('발급코드 적용 · 잠금 ' + off + '개') : '발급코드 적용 · 전체 열림';
+    permBadge.className = 'badge ' + (off ? 'badge--soft' : 'badge--live');
+  }
+  function applyPermissions() {
+    sideLinks.forEach(function (b) {
+      var view = b.getAttribute('data-view');
+      var def = permDefForView(view);
+      if (!def) return;
+      var locked = !!connectState.codeActive && !connectState.permissions[def.key];
+      b.classList.toggle('is-locked', locked);
+      if (locked) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+      var lock = b.querySelector('.side-lock');
+      if (lock) lock.hidden = !locked;
+    });
+    var curDef = permDefForView(currentView);
+    if (curDef && connectState.codeActive && !connectState.permissions[curDef.key]) showView('home');
+    updatePermBadge();
+  }
+  function renderPermList() {
+    if (!permList) return;
+    permList.innerHTML = '';
+    PERM_DEFS.forEach(function (d) {
+      var on = connectState.codeActive ? !!connectState.permissions[d.key] : true;
+      var row = document.createElement('label');
+      row.className = 'perm-row' + (on ? '' : ' is-off');
+      row.setAttribute('data-perm-row', d.key);
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = on;
+      cb.setAttribute('data-perm-toggle', d.key);
+      cb.setAttribute('aria-label', d.label + ' 권한');
+      var k = document.createElement('span');
+      k.className = 'perm-k';
+      k.textContent = d.label;
+      var v = document.createElement('span');
+      v.className = 'perm-v';
+      v.textContent = on ? '✅ ON' : '⬜ OFF';
+      row.appendChild(cb);
+      row.appendChild(k);
+      row.appendChild(v);
+      permList.appendChild(row);
+    });
+  }
+  function renderSheetUI() {
+    if (sheetBadge) {
+      sheetBadge.textContent = connectState.connected ? '연결됨' : '미연결(데모 모드)';
+      sheetBadge.className = 'badge ' + (connectState.connected ? 'badge--live' : 'badge--soft');
+    }
+    if (sheetStatus) {
+      var t;
+      if (connectState.connected) {
+        t = '연결됨 · health OK' + (connectState.lastTestAt ? ' · ' + fmtStamp(connectState.lastTestAt) : '') + (connectState.lastTestMsg ? ' · ' + connectState.lastTestMsg : '');
+      } else if (connectState.lastTestMsg) {
+        t = '미연결(데모 모드) · ' + connectState.lastTestMsg + ' — 실패해도 모든 초안은 이 브라우저에 안전하게 저장됩니다.';
+      } else if (connectState.execUrl) {
+        t = '미연결(데모 모드) · 저장된 URL 있음 · [연결 테스트 (health)]를 눌러 확인하세요.';
+      } else {
+        t = '미연결(데모 모드) · URL을 저장하고 [연결 테스트]를 눌러 주세요.';
+      }
+      sheetStatus.textContent = t;
+    }
+  }
+  function wizardSteps() {
+    var genDone = !!((genState.biz || '').trim());
+    var recMeta = readJSON(LS.recMeta, null);
+    var shortsDone = !!(recMeta && recMeta.ts) || !!shortsState.fromGen || shortsState.lines.some(function (l, i) { return (l || '') !== DEFAULT_LINES[i]; });
+    var accDone = accState.presets.length !== DEFAULT_ACCOUNTS.length;
+    if (!accDone) {
+      for (var i = 0; i < accState.presets.length; i++) {
+        var p = accState.presets[i], d = DEFAULT_ACCOUNTS[i];
+        if (p.id !== d.id || p.name !== d.name || p.platform !== d.platform || p.topic !== d.topic || p.tone !== d.tone) { accDone = true; break; }
+      }
+    }
+    var geoDone = !!((geoState.brand || '').trim());
+    var sheetDone = !!connectState.connected;
+    return [
+      { n: 1, label: '① 내 가게 한마디', desc: '한마디 제너레이터에 업종·가게명 한 줄 적기', view: 'gen', scroll: 'genBiz', done: genDone },
+      { n: 2, label: '② 목소리 3문장', desc: '쇼츠 · 3문장 녹음에서 내 목소리로 3문장 녹음하거나 3문장 반영', view: 'shorts', scroll: 'rec', done: shortsDone },
+      { n: 3, label: '③ 멀티 계정 등록', desc: '멀티 계정 · 설정에서 내 계정 프리셋 추가·수정', view: 'settings', scroll: 'accWork', done: accDone },
+      { n: 4, label: '④ GEO 기본 정보', desc: 'GEO 홈페이지에 가게·브랜드명과 한 줄 소개 입력', view: 'geo', scroll: 'geoBrand', done: geoDone },
+      { n: 5, label: '⑤ 시트 · PC 브릿지 연결', desc: 'Apps Script /exec URL 저장 후 연결 테스트', view: 'settings', scroll: 'sheetCard', done: sheetDone }
+    ];
+  }
+  function renderWizard() {
+    var steps = wizardSteps();
+    var done = 0;
+    steps.forEach(function (s) { if (s.done) done++; });
+    if (wizardProgressText) wizardProgressText.textContent = done + ' / 5';
+    if (wizardBarFill) wizardBarFill.style.width = (done * 20) + '%';
+    if (wizardBar) wizardBar.setAttribute('aria-valuenow', String(done));
+    if (!wizardList) return;
+    wizardList.innerHTML = '';
+    steps.forEach(function (s) {
+      var li = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wiz-item' + (s.done ? ' is-done' : '');
+      btn.setAttribute('data-wiz-step', String(s.n));
+      btn.setAttribute('data-goto', s.view);
+      if (s.scroll) btn.setAttribute('data-scroll', s.scroll);
+      btn.setAttribute('aria-pressed', s.done ? 'true' : 'false');
+      var mark = document.createElement('span');
+      mark.className = 'wiz-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = s.done ? '✅' : '○';
+      var body = document.createElement('span');
+      body.className = 'wiz-body';
+      var lb = document.createElement('span');
+      lb.className = 'wiz-label';
+      lb.textContent = s.label;
+      var ds = document.createElement('span');
+      ds.className = 'wiz-desc';
+      ds.textContent = s.desc;
+      body.appendChild(lb);
+      body.appendChild(ds);
+      var go = document.createElement('span');
+      go.className = 'wiz-go';
+      go.textContent = '이동 →';
+      btn.appendChild(mark);
+      btn.appendChild(body);
+      btn.appendChild(go);
+      li.appendChild(btn);
+      wizardList.appendChild(li);
+    });
+  }
+  function renderPeer() {
+    var on = !!connectState.peer.consent;
+    if (peerConsent) peerConsent.checked = on;
+    if (peerBadge) {
+      peerBadge.textContent = on ? '동의됨 — 참여 중' : '동의 전 — 잠김';
+      peerBadge.className = 'badge ' + (on ? 'badge--live' : 'badge--soft');
+    }
+    if (peerGrid) {
+      peerGrid.classList.toggle('is-locked', !on);
+      peerGrid.setAttribute('aria-disabled', on ? 'false' : 'true');
+    }
+    if (peerGivenAdd) peerGivenAdd.disabled = !on;
+    if (peerReceivedAdd) peerReceivedAdd.disabled = !on;
+    if (peerReset) peerReset.disabled = !on;
+    if (peerGiven) peerGiven.textContent = connectState.peer.given + ' / 5';
+    if (peerReceived) peerReceived.textContent = connectState.peer.received + ' / 5';
+    if (peerStatus) {
+      peerStatus.textContent = on
+        ? ('내가 누른 ' + connectState.peer.given + '건 / 받은 ' + connectState.peer.received + '건 — 자동 품앗이·본인 명의 계정끼리 상호 클릭은 하지 않습니다.')
+        : '동의 전 — 잠김. 동의 체크를 켜면 카운터가 열립니다.';
+    }
+  }
+  function buildBlogQueuePayload() {
+    var a = activeAccount() || { id: '', name: '블로그1', platform: '네이버 블로그', tone: '담백하게' };
+    var title = (blogTitle ? blogTitle.value : '').trim();
+    var bodyText = (blogBody ? blogBody.value : '').trim();
+    var tagsRaw = blogTags ? blogTags.value : '';
+    var tags = tagsRaw.split(/[,\uFF0C\n]+/).map(function (t) { return t.trim().replace(/^#/, ''); }).filter(Boolean);
+    if (!tags.length && a.topic) tags = a.topic.split(/[·,\/]+/).map(function (t) { return t.trim(); }).filter(Boolean);
+    return {
+      action: 'queue',
+      type: 'blog_draft',
+      status: 'QUEUED_DRAFT',
+      account: { id: a.id, name: a.name, platform: a.platform, tone: a.tone },
+      title: title,
+      body: bodyText,
+      disclosure: (blogDisclosure && blogDisclosure.checked) ? DISCLOSURE : '',
+      tags: tags,
+      createdAt: new Date().toISOString(),
+      source: 'content-studio-v2'
+    };
+  }
+  function renderQueue() {
+    if (!blogQueuePreview) return;
+    var p = connectState.lastPayload;
+    if (!p) {
+      blogQueuePreview.hidden = true;
+      blogQueuePreview.textContent = '';
+      if (blogQueueCopy) blogQueueCopy.disabled = true;
+      if (blogQueueDownload) blogQueueDownload.disabled = true;
+      if (blogQueueBadge) { blogQueueBadge.textContent = '대기'; blogQueueBadge.className = 'badge badge--soft'; }
+      if (blogQueueNote) blogQueueNote.textContent = '상태 QUEUED_DRAFT · 지정 계정(블로그1·2·3) · 제목 · 본문 · 태그가 담깁니다. 아직 보낸 초안이 없습니다.';
+      return;
+    }
+    blogQueuePreview.hidden = false;
+    blogQueuePreview.textContent = JSON.stringify(p, null, 2);
+    if (blogQueueCopy) blogQueueCopy.disabled = false;
+    if (blogQueueDownload) blogQueueDownload.disabled = false;
+    if (blogQueueBadge) {
+      blogQueueBadge.textContent = connectState.lastBadge || (connectState.lastTransport === 'sheet' ? '시트 큐 전송됨 ✓' : '로컬 큐 저장');
+      blogQueueBadge.className = 'badge ' + (connectState.lastTransport === 'sheet' ? 'badge--live' : 'badge--soft');
+    }
+    if (blogQueueNote) {
+      blogQueueNote.textContent = '상태 QUEUED_DRAFT · 계정 ' + (p.account ? p.account.name : '') + ' · 태그 ' + (p.tags && p.tags.length ? p.tags.join(', ') : '없음') + ' · '
+        + (connectState.lastTransport === 'sheet' ? '시트 /exec로 POST됐습니다.' : '이 브라우저 로컬 큐에 저장됨 — JSON으로 내려받아 PC 워커에 건넬 수 있습니다.');
+    }
+  }
+  function pushQueue(payload, transport, badgeText) {
+    connectState.queue.push({
+      id: 'q_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 1000),
+      transport: transport,
+      status: 'QUEUED_DRAFT',
+      ts: Date.now(),
+      payload: payload
+    });
+    if (connectState.queue.length > 50) connectState.queue = connectState.queue.slice(-50);
+    connectState.lastPayload = payload;
+    connectState.lastTransport = transport;
+    connectState.lastBadge = badgeText || '';
+    saveConnect();
+    renderQueue();
+    renderBgPreview();
+    renderDashboard();
+    renderWizard();
+  }
+  function sendBlogQueue() {
+    var payload = buildBlogQueuePayload();
+    if (!payload.title && !payload.body) {
+      toast('제목이나 본문을 먼저 적어 주세요');
+      return;
+    }
+    if (connectState.connected && connectState.execUrl) {
+      if (connectState.lastBadge) { /* noop */ }
+      if (blogQueueBadge) blogQueueBadge.textContent = '시트로 전송 중…';
+      fetchJson(connectState.execUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      }).then(function (res) {
+        if (res.ok && res.data && (res.data.ok === true || res.data.status === 'QUEUED_DRAFT' || res.data.queued)) {
+          pushQueue(payload, 'sheet', '시트 큐 전송됨 ✓');
+          toast('시트 큐에 QUEUED_DRAFT로 적재했습니다');
+        } else {
+          pushQueue(payload, 'local', '시트 응답 실패 → 로컬 큐 저장');
+          toast('시트 전송 실패 → 로컬 큐에 저장했습니다');
+        }
+      }, function () {
+        pushQueue(payload, 'local', '시트 전송 실패 → 로컬 큐 저장');
+        toast('시트 전송 실패 → 로컬 큐에 저장했습니다');
+      });
+    } else {
+      pushQueue(payload, 'local', '로컬 큐 저장 (시트 미연결)');
+      toast('로컬 큐에 저장했습니다 (시트 미연결 · 데모 모드)');
+    }
+  }
+  function queueDownload() {
+    var p = connectState.lastPayload;
+    if (!p) { toast('먼저 [PC 임시저장 큐 보내기]를 눌러 주세요'); return; }
+    var d = new Date();
+    var stamp = d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
+    blobDownload('content-studio-blog-queue-' + stamp + '.json', new Blob([JSON.stringify(p, null, 2)], { type: 'application/json;charset=utf-8' }));
+    toast('PC 임시저장 큐 JSON을 다운로드했습니다');
+  }
+  var BG_SVG = [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 190" role="img" aria-label="백그라운드 자동 자료 도표 샘플 — 한 주 상담 문의 흐름">',
+    '<rect x="0" y="0" width="360" height="190" rx="12" fill="#ffffff"/>',
+    '<rect x="0.5" y="0.5" width="359" height="189" rx="12" fill="none" stroke="#e5e7eb"/>',
+    '<text x="16" y="27" font-family="Pretendard, Malgun Gothic, Noto Sans KR, sans-serif" font-size="13" font-weight="700" fill="#111827">한 주 상담 문의 흐름 — 샘플 도표</text>',
+    '<text x="16" y="44" font-family="Pretendard, Malgun Gothic, Noto Sans KR, sans-serif" font-size="10" fill="#6b7280">DATA 샘플 · 시트·PC 워커 연결 시 실제 자료로 교체</text>',
+    '<text x="16" y="75" font-family="Pretendard, Malgun Gothic, Noto Sans KR, sans-serif" font-size="11" fill="#374151">월</text>',
+    '<rect x="52" y="62" width="99" height="16" rx="5" fill="#2563eb"/>',
+    '<text x="159" y="75" font-family="Pretendard, Malgun Gothic, Noto Sans KR, sans-serif" font-size="10" fill="#374151">3건</text>',
+    '<text x="16" y="101" font-family="Pretendard, Malgun Gothic, Noto Sans KR, sans-serif" font-size="11" fill="#374151">화</text>',
+    '<rect x="52" y="88" width="164" height="16" rx="5" fill="#2563eb"/>',
+    '<text x="224" y="101" font-family="Pretendard, Malgun Gothic, Noto Sans KR, sans-serif" font-size="10" fill="#374151">5건</text>',
+    '<text x="16" y="127" font-family="Pretendard, Malgun Gothic, Noto Sans KR, sans-serif" font-size="11" fill="#374151">수</text>',
+    '<rect x="52" y="114" width="131" height="16" rx="5" fill="#60a5fa"/>',
+    '<text x="191" y="127" font-family="Pretendard, Malgun Gothic, Noto Sans KR, sans-serif" font-size="10" fill="#374151">4건</text>',
+    '<text x="16" y="153" font-family="Pretendard, Malgun Gothic, Noto Sans KR, sans-serif" font-size="11" fill="#374151">목</text>',
+    '<rect x="52" y="140" width="230" height="16" rx="5" fill="#0d9488"/>',
+    '<text x="290" y="153" font-family="Pretendard, Malgun Gothic, Noto Sans KR, sans-serif" font-size="10" fill="#374151">7건</text>',
+    '</svg>'
+  ].join('');
+  function renderBgPreview() {
+    Array.prototype.slice.call(document.querySelectorAll('[data-bg-stage]')).forEach(function (stage) {
+      if (!stage.getAttribute('data-bg-ready')) {
+        stage.innerHTML = BG_SVG;
+        stage.setAttribute('data-bg-ready', '1');
+      }
+    });
+    var note = connectState.connected
+      ? '시트·PC 워커 연결됨 — 실제 도표·인포그래픽·공식 캡처는 워커가 채워 둡니다. 지금은 SVG 샘플 1종 미리보기.'
+      : '시트·PC 워커 미연결 — 지금은 SVG 샘플 1종만 표시하고, 연결 후 워커가 도표·인포그래픽·공식 캡처를 채워 둡니다.';
+    Array.prototype.slice.call(document.querySelectorAll('[data-bg-note]')).forEach(function (el) { el.textContent = note; });
+  }
+  function renderConnectUI() {
+    renderSheetUI();
+    renderPermList();
+    applyPermissions();
+    renderWizard();
+    renderPeer();
+    renderQueue();
+    renderBgPreview();
+  }
+  function useDemoCode(code, msg) {
+    connectState.code = code;
+    connectState.codeActive = true;
+    connectState.permissions = parseDemoCode(code);
+    saveConnect();
+    renderConnectUI();
+    renderDashboard();
+    setPermStatus(msg, false);
+    toast('발급코드 데모 권한을 적용했습니다');
+  }
+  function applyCode() {
+    var code = (permCodeInput ? permCodeInput.value : '').trim();
+    if (!code) { setPermStatus('발급코드를 입력해 주세요. (예: CS2-DEMO-블로그-카드-GEO)', true); return; }
+    if (connectState.connected && connectState.execUrl && typeof window.fetch === 'function') {
+      setPermStatus('발급코드 확인 중… GET ?action=code');
+      var url = joinQuery(connectState.execUrl, 'action=code&code=' + encodeURIComponent(code));
+      fetchJson(url).then(function (res) {
+        if (res.ok && res.data && res.data.permissions) {
+          connectState.code = code;
+          connectState.codeActive = true;
+          connectState.permissions = normalizePerms(res.data.permissions);
+          saveConnect();
+          renderConnectUI();
+          renderDashboard();
+          setPermStatus('시트 응답에서 발급코드 권한을 읽었습니다.', false);
+          toast('발급코드 권한을 시트 응답에서 적용했습니다');
+        } else {
+          useDemoCode(code, '시트 응답에 권한이 없어 데모 프리뷰 권한으로 적용했습니다.');
+        }
+      }, function () {
+        useDemoCode(code, '시트 응답 실패 → 데모 프리뷰 권한으로 적용했습니다.');
+      });
+    } else {
+      useDemoCode(code, connectState.connected ? '데모 프리뷰 권한으로 적용했습니다.' : '데모 프리뷰 권한으로 적용했습니다 (시트 미연결).');
+    }
+  }
+  function clearCode() {
+    connectState.code = '';
+    connectState.codeActive = false;
+    connectState.permissions = { blog: true, card: true, shorts: true, video: true, geo: true };
+    saveConnect();
+    if (permCodeInput) permCodeInput.value = '';
+    renderConnectUI();
+    renderDashboard();
+    setPermStatus('발급코드를 해제했습니다 — 기본 데모 모드(8개 메뉴 전체 열림).', false);
+    toast('발급코드를 해제했습니다 — 기본 데모 모드');
+  }
+  function testSheet() {
+    var url = connectState.execUrl;
+    if (!url) {
+      connectState.connected = false;
+      connectState.lastTestMsg = '저장된 /exec URL이 없습니다. URL을 먼저 저장해 주세요.';
+      saveConnect();
+      renderConnectUI();
+      renderDashboard();
+      return;
+    }
+    if (typeof window.fetch !== 'function') {
+      connectState.connected = false;
+      connectState.lastTestMsg = '이 브라우저에는 fetch가 없어 연결 테스트를 할 수 없습니다.';
+      saveConnect();
+      renderConnectUI();
+      renderDashboard();
+      return;
+    }
+    if (sheetStatus) sheetStatus.textContent = '연결 테스트 중… GET ?action=health';
+    fetchJson(joinQuery(url, 'action=health')).then(function (res) {
+      var ok = res.ok && res.data && (res.data.ok === true || res.data.status === 'ok' || res.data.service === 'content-studio');
+      connectState.lastTestAt = Date.now();
+      if (ok) {
+        connectState.connected = true;
+        connectState.lastTestMsg = 'health OK' + (res.data.version ? ' · ' + res.data.version : '');
+        saveConnect();
+        renderConnectUI();
+        renderDashboard();
+        toast('시트 /exec 연결됨 — 실제 큐 전송을 사용할 수 있습니다');
+      } else {
+        connectState.connected = false;
+        connectState.lastTestMsg = '응답 확인 실패 (HTTP ' + res.status + ')';
+        saveConnect();
+        renderConnectUI();
+        renderDashboard();
+        toast('연결 실패 → 데모 모드로 안전하게 동작합니다');
+      }
+    }, function (err) {
+      connectState.lastTestAt = Date.now();
+      connectState.connected = false;
+      connectState.lastTestMsg = '네트워크 오류: ' + ((err && err.message) ? err.message : 'fetch 실패');
+      saveConnect();
+      renderConnectUI();
+      renderDashboard();
+      toast('연결 실패 → 데모 모드로 안전하게 동작합니다');
+    });
+  }
+  if (sheetSave) sheetSave.addEventListener('click', function () {
+    var url = (sheetExecUrl ? sheetExecUrl.value : '').trim();
+    if (!url) { connectState.lastTestMsg = 'URL을 입력해 주세요.'; renderSheetUI(); toast('Apps Script /exec URL을 입력해 주세요'); return; }
+    if (!/^https?:\/\/\S+$/i.test(url)) { connectState.lastTestMsg = 'https:// 로 시작하는 URL을 넣어 주세요.'; renderSheetUI(); toast('https:// 로 시작하는 Apps Script /exec URL을 넣어 주세요'); return; }
+    connectState.execUrl = url;
+    connectState.connected = false;
+    connectState.lastTestMsg = '';
+    saveConnect();
+    renderConnectUI();
+    renderDashboard();
+    toast('/exec URL을 저장했습니다. [연결 테스트]로 확인해 주세요');
+  });
+  if (sheetTest) sheetTest.addEventListener('click', testSheet);
+  if (sheetClear) sheetClear.addEventListener('click', function () {
+    connectState.execUrl = '';
+    connectState.connected = false;
+    connectState.lastTestMsg = '';
+    connectState.lastTestAt = 0;
+    saveConnect();
+    if (sheetExecUrl) sheetExecUrl.value = '';
+    renderConnectUI();
+    renderDashboard();
+    toast('시트 연결을 해제했습니다 — 데모 모드');
+  });
+  if (permCodeApply) permCodeApply.addEventListener('click', applyCode);
+  if (permCodeClear) permCodeClear.addEventListener('click', clearCode);
+  if (permList) {
+    permList.addEventListener('change', function (e) {
+      var cb = e.target.closest ? e.target.closest('[data-perm-toggle]') : null;
+      if (!cb) return;
+      var key = cb.getAttribute('data-perm-toggle');
+      connectState.permissions[key] = !!cb.checked;
+      if (!connectState.codeActive) { connectState.codeActive = true; connectState.code = connectState.code || ''; }
+      saveConnect();
+      renderPermList();
+      applyPermissions();
+      renderDashboard();
+      renderWizard();
+      toast((PERM_DEFS.filter(function (d) { return d.key === key; })[0] || { label: key }).label + ' 권한을 ' + (cb.checked ? 'ON' : 'OFF') + '로 바꿨습니다');
+    });
+  }
+  if (wizardList) {
+    wizardList.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-wiz-step]') : null;
+      if (!btn) return;
+      var view = btn.getAttribute('data-goto');
+      var target = btn.getAttribute('data-scroll');
+      showView(view);
+      if (target) {
+        window.setTimeout(function () {
+          var el = byId(target);
+          if (el && el.scrollIntoView) {
+            var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+          }
+        }, 60);
+      }
+    });
+  }
+  if (peerConsent) peerConsent.addEventListener('change', function () {
+    connectState.peer.consent = !!peerConsent.checked;
+    saveConnect();
+    renderPeer();
+    renderDashboard();
+    toast(connectState.peer.consent ? '동료 소통 5/5 참여에 동의했습니다' : '동의를 껐습니다 — 카운터가 잠깁니다');
+  });
+  if (peerGivenAdd) peerGivenAdd.addEventListener('click', function () {
+    if (!connectState.peer.consent) return;
+    if (connectState.peer.given >= 5) { toast('오늘 내가 누른 5건을 채웠습니다'); return; }
+    connectState.peer.given += 1;
+    saveConnect();
+    renderPeer();
+    renderDashboard();
+  });
+  if (peerReceivedAdd) peerReceivedAdd.addEventListener('click', function () {
+    if (!connectState.peer.consent) return;
+    if (connectState.peer.received >= 5) { toast('오늘 받은 5건을 채웠습니다'); return; }
+    connectState.peer.received += 1;
+    saveConnect();
+    renderPeer();
+    renderDashboard();
+  });
+  if (peerReset) peerReset.addEventListener('click', function () {
+    if (!connectState.peer.consent) return;
+    connectState.peer.given = 0;
+    connectState.peer.received = 0;
+    saveConnect();
+    renderPeer();
+    renderDashboard();
+    toast('오늘 동료 소통 기록을 초기화했습니다');
+  });
+  if (blogQueueSend) blogQueueSend.addEventListener('click', sendBlogQueue);
+  if (blogQueueCopy) blogQueueCopy.addEventListener('click', function () {
+    var p = connectState.lastPayload;
+    if (!p) { toast('먼저 [PC 임시저장 큐 보내기]를 눌러 주세요'); return; }
+    copyText(JSON.stringify(p, null, 2)).then(function (ok) {
+      if (ok) { toast('큐 페이로드 JSON을 복사했습니다'); copyFeedback(blogQueueCopy, '복사됨 ✓'); }
+      else toast('복사하지 못했습니다. 미리보기를 길게 눌러 직접 복사해 주세요');
+    });
+  });
+  if (blogQueueDownload) blogQueueDownload.addEventListener('click', queueDownload);
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-bg-download]') : null;
+    if (!btn) return;
+    blobDownload('background-data-sample.svg', new Blob([BG_SVG], { type: 'image/svg+xml;charset=utf-8' }));
+    toast('백그라운드 자료 SVG 샘플을 다운로드했습니다');
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.bg-badge') : null;
+    if (!b) return;
+    toast(b.getAttribute('data-bg-kind') === 'DATA'
+      ? 'DATA 샘플 도표입니다. INFO·SHOT은 시트·PC 워커 연결 후 받아옵니다.'
+      : 'INFO·SHOT 자료는 시트·PC 워커 연결 후 자동으로 채워집니다 (지금은 DATA 샘플 1종).');
+  });
+  function initConnect() {
+    if (sheetExecUrl) sheetExecUrl.value = connectState.execUrl || '';
+    if (permCodeInput) permCodeInput.value = connectState.code || '';
+    renderConnectUI();
+    if (connectState.codeActive) {
+      setPermStatus('저장된 발급코드 권한을 적용 중입니다.', false);
+    } else {
+      setPermStatus('기본 데모 모드 — 발급코드가 없으면 8개 메뉴가 모두 열립니다.', false);
+    }
+  }
+
   /* ── 플로팅 맨 위로 버튼 ── */
   var toTop = byId('toTop');
   var topTick = false;
@@ -3342,6 +3990,46 @@
     if (vidSt) vidSt.textContent = videoHas ? '저장됨' : '기본값';
     if (vidSub) vidSub.textContent = videoSummary();
 
+    var shSt = byId('dashSheetStatus');
+    var shSub = byId('dashSheetSub');
+    if (shSt) shSt.textContent = connectState.connected ? '연결됨' : '미연결(데모 모드)';
+    if (shSub) {
+      if (connectState.connected) {
+        shSub.textContent = 'health OK' + (connectState.lastTestAt ? ' · ' + fmtStamp(connectState.lastTestAt) : '') + (connectState.codeActive ? ' · 발급코드' : ' · 권한 전체');
+      } else if (connectState.execUrl) {
+        shSub.textContent = 'URL 저장됨 · 연결 테스트 필요';
+      } else {
+        shSub.textContent = '설정에서 Apps Script /exec URL 연결';
+      }
+    }
+    var qCnt = byId('dashQueueCount');
+    var qSub = byId('dashQueueSub');
+    if (qCnt) qCnt.textContent = connectState.queue.length + '건';
+    if (qSub) {
+      var lp = connectState.lastPayload;
+      if (lp) {
+        var ttl = String(lp.title || lp.body || '제목 없음').replace(/\s+/g, ' ').slice(0, 20);
+        qSub.textContent = '최근: ' + ttl + (connectState.lastTransport === 'sheet' ? ' · 시트 전송' : ' · 로컬 저장');
+      } else {
+        qSub.textContent = '블로그에서 [PC 임시저장 큐 보내기]';
+      }
+    }
+    var wizAll = wizardSteps();
+    var wizDone = 0;
+    var wizNext = null;
+    wizAll.forEach(function (s) {
+      if (s.done) wizDone++;
+      else if (!wizNext) wizNext = s;
+    });
+    var wSt = byId('dashWizardStatus');
+    var wSub = byId('dashWizardSub');
+    if (wSt) wSt.textContent = wizDone + ' / 5';
+    if (wSub) wSub.textContent = (wizDone >= 5) ? '5단계 모두 완료 ✓' : ('다음: ' + (wizNext ? wizNext.label : '5단계'));
+    var pSt = byId('dashPeerStatus');
+    var pSub = byId('dashPeerSub');
+    if (pSt) pSt.textContent = (connectState.peer.consent ? connectState.peer.given : 0) + ' / 5';
+    if (pSub) pSub.textContent = connectState.peer.consent ? ('받은 ' + connectState.peer.received + ' / 5 · 동의 기반') : '동의 전 — 설정에서 동의 체크';
+
     var box = byId('dashRecent');
     if (!box) return;
     box.innerHTML = '';
@@ -3406,5 +4094,6 @@
   renderBlogAccount();
   initGeo();
   initVideo();
+  initConnect();
   showView('home', { scrollTop: false });
 })();
