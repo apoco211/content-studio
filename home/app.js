@@ -149,7 +149,8 @@
     document.title = '콘텐츠 스튜디오 v2.0 — ' + VIEW_META[name].doc;
     closeDrawer();
     if (name === 'home') renderDashboard();
-    if (name === 'blog') renderBlogAccount();
+    if (name === 'settings') renderConnectUI();
+    if (name === 'blog') { renderBlogAccount(); renderQueue(); renderBgPreview(); }
     if (name === 'geo') renderGeoPreview();
     if (name === 'video') { renderVideoTabs(); drawPipCanvas(); drawScrCanvas(); }
     if (!opts || opts.scrollTop !== false) {
@@ -1042,6 +1043,7 @@
       accList.appendChild(row);
     });
     renderBlogAccount();
+    renderWizard();
   }
   function resetAccForm() {
     accEditingId = null;
