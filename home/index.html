@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>콘텐츠 스튜디오 v2.0 — 오늘 작업실</title>
-<meta name="description" content="빌더스튜디오랩 콘텐츠 스튜디오 v2.0 작업실. 오늘 작업실에서 한마디 제너레이터, 블로그·카드뉴스 초안 편집, 3문장 녹음, 멀티 계정·설정으로 바로 이동합니다.">
+<meta name="description" content="빌더스튜디오랩 콘텐츠 스튜디오 v2.0 작업실. 오늘 작업실에서 한마디 제너레이터, 블로그·카드뉴스 초안 편집, 3문장 녹음, PiP 아바타 쇼츠·화면 녹화 자막·CapCut 초안, GEO 홈페이지까지 바로 만듭니다.">
 <link rel="canonical" href="https://apoco211.github.io/content-studio/home/">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#ffffff">
@@ -14,11 +14,11 @@
 <meta property="og:site_name" content="콘텐츠 스튜디오">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="콘텐츠 스튜디오 v2.0 — 오늘 작업실">
-<meta property="og:description" content="한마디 제너레이터, 블로그·카드뉴스 초안 편집, 3문장 녹음, 멀티 계정·설정을 한 화면에서 쓰는 콘텐츠 작업실.">
+<meta property="og:description" content="한마디 제너레이터, 블로그·카드뉴스 초안 편집, 3문장 녹음, PiP·CapCut 스튜디오, GEO 홈페이지를 한 화면에서 쓰는 콘텐츠 작업실.">
 <meta property="og:url" content="https://apoco211.github.io/content-studio/home/">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="콘텐츠 스튜디오 v2.0 — 오늘 작업실">
-<meta name="twitter:description" content="한마디 제너레이터, 블로그·카드뉴스 초안 편집, 3문장 녹음, 멀티 계정·설정을 한 화면에서.">
+<meta name="twitter:description" content="한마디 제너레이터, 블로그·카드뉴스 초안 편집, 3문장 녹음, PiP·CapCut 스튜디오, GEO 홈페이지를 한 화면에서.">
 
 <!-- JSON-LD 1/3 : Organization -->
 <script type="application/ld+json">
@@ -53,7 +53,7 @@
     "쇼츠 · 3문장 녹음: MediaRecorder 실제 녹음, 미리듣기, 파일 다운로드",
     "멀티 계정 · 설정: 계정 프리셋 추가·수정·삭제·선택, Gemini API 키 설정",
     "GEO 홈페이지: 가게 정보·링크 입력으로 index.html(JSON-LD 4종·모바일 반응형) · llms.txt · robots.txt · sitemap.xml 4개 파일 실시간 생성·복사·다운로드",
-    "PiP · CapCut (3단계 예정)"
+    "PiP · CapCut: 원형 PiP 아바타 쇼츠 9:16 Canvas 미리보기·PNG 다운로드(0원 내 사진 모드 ↔ API 립싱크 선택 안내), 화면 녹화 + 자막 쇼츠 레이아웃·FFmpeg PC 워커 명령어·JSON 스펙, 레퍼런스 포맷 → CapCut 초안(draft_content.json·capcut-brief.json·ffmpeg-render-job.json) 내보내기"
   ],
   "offers": {
     "@type": "Offer",
@@ -129,15 +129,12 @@ code{font-size:12px;background:#eef2f8;border:1px solid var(--line);border-radiu
 .drawer-close{position:absolute;top:14px;right:10px;width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink2);font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 @media (min-width:900px){.drawer-close{display:none}}
 .side-nav{display:flex;flex-direction:column;gap:3px;min-width:0}
-.side-label{font-size:10.5px;font-weight:800;color:#9ca3af;letter-spacing:.08em;padding:12px 10px 4px;text-transform:uppercase}
 .side-link{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:9px 10px;font-size:13px;font-weight:700;color:var(--ink2);cursor:pointer;line-height:1.35;letter-spacing:-.01em;transition:background .14s,color .14s;min-width:0}
 .side-link:hover{background:#f3f4f6;color:var(--ink)}
 .side-link:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .side-link.is-active{background:var(--accent-soft);color:var(--accent-ink)}
 .side-link__ico{flex:0 0 auto;font-size:15px;line-height:1}
 .side-link__txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.side-link--soon{color:#9ca3af;cursor:not-allowed;font-weight:600}
-.side-link--soon:hover{background:none;color:#9ca3af}
 .side-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px}
 .side-foot__row{display:flex;flex-wrap:wrap;gap:6px 10px;padding:0 6px}
 .side-foot a{font-size:11.5px;font-weight:700;color:var(--muted);text-decoration:underline;text-underline-offset:2px}
@@ -169,13 +166,12 @@ code{font-size:12px;background:#eef2f8;border:1px solid var(--line);border-radiu
 /* badges */
 .badge{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;line-height:1.4;white-space:nowrap;letter-spacing:-.01em}
 .badge--live{background:var(--green-soft);color:var(--green);border:1px solid #86efac}
-.badge--plan{background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn-line)}
 .badge--soft{background:var(--accent-soft);color:var(--accent-ink);border:1px solid #c7d9ff}
 
 /* ── dashboard ── */
 .dash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media (min-width:700px){.dash-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (min-width:1150px){.dash-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}}
+@media (min-width:1280px){.dash-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:4px;min-width:0;box-shadow:var(--shadow)}
 .stat__k{font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:-.01em;display:flex;align-items:center;gap:5px}
 .stat__v{font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--ink);line-height:1.25;overflow-wrap:anywhere}
@@ -189,7 +185,7 @@ code{font-size:12px;background:#eef2f8;border:1px solid var(--line);border-radiu
 .quick-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px}
 @media (min-width:560px){.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:900px){.quick-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}}
-@media (min-width:1360px){.quick-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media (min-width:1280px){.quick-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
 .quick-btn{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;font-size:13px;font-weight:800;color:var(--ink);cursor:pointer;text-align:left;min-width:0;line-height:1.3;letter-spacing:-.01em;transition:.14s}
 .quick-btn:hover{border-color:#93c5fd;background:#f8fbff;color:var(--accent-ink)}
 .quick-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -340,6 +336,57 @@ details.byok[open]{padding-bottom:12px}
 .geo-preview{margin-top:8px;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;line-height:1.6;color:#111827;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;max-height:520px;overflow:auto;min-width:0;tab-size:2}
 .geo-preview code{background:none;border:0;padding:0;color:inherit;font-family:inherit;font-size:inherit;white-space:inherit}
 
+/* ── PiP · CapCut studios ── */
+.vid-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.vid-tab{border:1.5px solid var(--line);background:#fff;color:#4b5563;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:800;cursor:pointer;min-height:38px;letter-spacing:-.01em;transition:.14s;max-width:100%;text-align:left;line-height:1.3}
+.vid-tab:hover{border-color:#93c5fd;color:var(--accent-ink)}
+.vid-tab.is-on{background:var(--accent-soft);border-color:#60a5fa;color:var(--accent-ink)}
+.vid-tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.vid-panel{margin-top:12px;min-width:0}
+.vid-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+@media (min-width:1000px){.vid-grid{grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:20px}}
+.vid-form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:10px}
+@media (min-width:720px){.vid-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.vid-form .field--wide{grid-column:1/-1}
+.vid-preview-wrap{display:flex;flex-direction:column;gap:8px;align-items:center;min-width:0}
+@media (min-width:1000px){.vid-preview-wrap{position:sticky;top:70px}}
+@media (max-width:999px){.vid-preview-wrap{order:-1}}
+.vid-canvas{width:100%;max-width:300px;height:auto;aspect-ratio:9/16;border-radius:18px;border:1px solid var(--line2);background:#111827;box-shadow:0 14px 30px -20px rgba(17,24,39,.5);display:block}
+.vid-preview-meta{font-size:11.5px;color:var(--muted);font-weight:700;text-align:center;line-height:1.5;overflow-wrap:anywhere;max-width:300px}
+.vid-mode-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.vid-info{margin-top:10px;border:1px solid #c7d9ff;background:var(--accent-soft);border-radius:12px;padding:11px 12px;font-size:12.5px;color:#1e3a8a;line-height:1.6;overflow-wrap:anywhere}
+.vid-info strong{display:block;font-size:12.5px;margin-bottom:3px}
+.vid-info ul{padding-left:16px;list-style:disc;margin-top:4px}
+.vid-info li{margin:2px 0}
+.vid-info b{font-weight:800}
+.vid-upload{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.vid-upload input[type=file]{max-width:100%;font-size:12px;min-width:0}
+.vid-ban{border:1.5px solid #fca5a5;background:#fef2f2;color:#991b1b;border-radius:12px;padding:11px 13px;font-size:12.5px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
+.vid-ban strong{display:block;font-size:13px;margin-bottom:2px}
+.vid-check{display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:13px;font-weight:800;line-height:1.5;min-width:0}
+.vid-check input{margin-top:3px;flex:0 0 auto;width:16px;height:16px}
+.vid-check .hint{display:block;font-weight:600}
+.vid-scenes{display:flex;flex-direction:column;gap:10px;margin-top:10px;min-width:0}
+.vid-scene{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.vid-scene__top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+.vid-scene__n{font-size:11.5px;font-weight:800;color:var(--accent-ink)}
+.vid-scene__grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px}
+@media (min-width:720px){.vid-scene__grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.vid-scene__grid .field--wide{grid-column:1/-1}
+.vid-scene .field > label{font-size:11.5px;color:var(--accent-ink)}
+.vid-scene .input,.vid-scene .textarea{font-size:13px;padding:8px 10px;border-radius:10px}
+.vid-scene .textarea{min-height:52px}
+.vid-out-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.vid-out-tab{border:1.5px solid var(--line);background:#fff;color:#4b5563;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;min-height:36px;letter-spacing:-.01em;transition:.14s;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono CJK KR","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",monospace;max-width:100%;overflow-wrap:anywhere}
+.vid-out-tab:hover{border-color:#93c5fd;color:var(--accent-ink)}
+.vid-out-tab.is-on{background:var(--accent-soft);border-color:#60a5fa;color:var(--accent-ink)}
+.vid-out-tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.vid-outhead,.vid-subhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;min-width:0}
+.vid-outname{font-size:12.5px;font-weight:800;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono CJK KR","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",monospace;overflow-wrap:anywhere;min-width:0}
+.vid-outacts,.vid-subacts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.vid-code{margin-top:8px;background:#0f172a;color:#e2e8f0;border:1px solid #1e293b;border-radius:12px;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono CJK KR","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;max-height:320px;overflow:auto;min-width:0;tab-size:2}
+.vid-code--light{background:#f8fafc;color:#111827;border-color:var(--line)}
+
 /* ── footer ── */
 .foot{padding:0 14px 28px;font-size:11.5px;color:var(--muted)}
 @media (min-width:640px){.foot{padding:0 22px 32px}}
@@ -392,9 +439,7 @@ details.byok[open]{padding-bottom:12px}
     <button type="button" class="side-link" data-view="shorts"><span class="side-link__ico" aria-hidden="true">🎬</span><span class="side-link__txt">쇼츠 · 3문장 녹음</span></button>
     <button type="button" class="side-link" data-view="settings"><span class="side-link__ico" aria-hidden="true">⚙️</span><span class="side-link__txt">멀티 계정 · 설정</span></button>
     <button type="button" class="side-link" data-view="geo"><span class="side-link__ico" aria-hidden="true">🌐</span><span class="side-link__txt">GEO 홈페이지</span></button>
-
-    <div class="side-label">예정</div>
-    <button type="button" class="side-link side-link--soon" disabled aria-disabled="true"><span class="side-link__ico" aria-hidden="true">🎥</span><span class="side-link__txt">PiP · CapCut</span><span class="badge badge--plan">3단계 예정</span></button>
+    <button type="button" class="side-link" data-view="video"><span class="side-link__ico" aria-hidden="true">🎥</span><span class="side-link__txt">PiP · CapCut</span></button>
   </nav>
 
   <div class="side-foot">
@@ -431,7 +476,7 @@ details.byok[open]{padding-bottom:12px}
         </div>
         <div class="stat">
           <span class="stat__k">📄 임시저장 초안 수</span>
-          <strong class="stat__v" id="dashDraftCount">0 / 5</strong>
+          <strong class="stat__v" id="dashDraftCount">0 / 6</strong>
           <span class="stat__s" id="dashDraftSub"></span>
         </div>
         <div class="stat">
@@ -449,6 +494,11 @@ details.byok[open]{padding-bottom:12px}
           <strong class="stat__v" id="dashGeoStatus">비어 있음</strong>
           <span class="stat__s" id="dashGeoSub">GEO 홈페이지에서 4개 파일 만들기</span>
         </div>
+        <div class="stat">
+          <span class="stat__k">🎥 PiP · CapCut</span>
+          <strong class="stat__v" id="dashVideoStatus">기본값</strong>
+          <span class="stat__s" id="dashVideoSub">원형 PiP · 씬 3개 · 0원 모드</span>
+        </div>
       </div>
 
       <div class="dash-section">
@@ -461,6 +511,7 @@ details.byok[open]{padding-bottom:12px}
             <button type="button" class="quick-btn" data-view="shorts"><span class="quick-btn__ico" aria-hidden="true">🎬</span><span class="quick-btn__t">3문장 녹음</span></button>
             <button type="button" class="quick-btn" data-view="settings"><span class="quick-btn__ico" aria-hidden="true">⚙️</span><span class="quick-btn__t">계정 · 설정</span></button>
             <button type="button" class="quick-btn" data-view="geo"><span class="quick-btn__ico" aria-hidden="true">🌐</span><span class="quick-btn__t">GEO 홈페이지</span></button>
+            <button type="button" class="quick-btn" data-view="video"><span class="quick-btn__ico" aria-hidden="true">🎥</span><span class="quick-btn__t">PiP · CapCut</span></button>
           </div>
         </div>
       </div>
@@ -695,7 +746,7 @@ details.byok[open]{padding-bottom:12px}
             </div>
           </div>
         </div>
-        <p class="rec__note">실제 마이크 녹음은 HTTPS(또는 localhost)에서만 브라우저가 허용합니다. 권한을 거부했거나 지원하지 않는 브라우저에서는 위에 안내가 표시됩니다. 원형 PiP 합성과 확장 API(음성 복제·립싱크)는 다음 단계 예정입니다.</p>
+        <p class="rec__note">실제 마이크 녹음은 HTTPS(또는 localhost)에서만 브라우저가 허용합니다. 권한을 거부했거나 지원하지 않는 브라우저에서는 위에 안내가 표시됩니다. 원형 PiP 합성은 🎥 PiP · CapCut 메뉴에서, 확장 API(음성 복제·립싱크)는 그곳의 선택 안내를 참고하세요.</p>
       </div>
     </section>
 
@@ -839,6 +890,207 @@ details.byok[open]{padding-bottom:12px}
             </span>
           </div>
           <pre class="geo-preview" id="geoPreview" aria-live="polite" tabindex="0"><code id="geoPreviewCode"></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ 8. PiP · CapCut ══════════ -->
+    <section class="view" id="view-video" data-panel="video" aria-labelledby="video-title" hidden>
+      <div class="view-head">
+        <h1 id="video-title">🎥 PiP · CapCut</h1>
+        <p>원형 PiP 아바타 쇼츠 설계, 화면 녹화 + 자막 쇼츠 레이아웃, 레퍼런스 포맷 → CapCut 초안을 브라우저 안에서 0원으로 만들고 PNG·JSON으로 내려받습니다. 타인 영상은 내려받지 않고 구조·후크·자막 리듬만 참고합니다.</p>
+      </div>
+
+      <div class="vid-tabs" id="vidTabs" role="tablist" aria-label="PiP · CapCut 스튜디오">
+        <button type="button" class="vid-tab is-on" role="tab" aria-selected="true" data-vid-tab="pip">① 원형 PiP 아바타 쇼츠</button>
+        <button type="button" class="vid-tab" role="tab" aria-selected="false" data-vid-tab="screen">② 화면 녹화 + 자막 쇼츠</button>
+        <button type="button" class="vid-tab" role="tab" aria-selected="false" data-vid-tab="capcut">③ 레퍼런스 → CapCut 초안</button>
+      </div>
+
+      <!-- ① 원형 PiP 아바타 쇼츠 -->
+      <div class="vid-panel" id="vidPanel-pip" data-vid-panel="pip" role="tabpanel" aria-label="원형 PiP 아바타 쇼츠 설계·미리보기 빌더">
+        <div class="vid-grid">
+          <div class="work-card">
+            <div class="work-row" style="justify-content:space-between">
+              <strong style="font-size:13.5px">원형 PiP 아바타 쇼츠 설계·미리보기</strong>
+              <span class="status" id="vidPipStatus" role="status" aria-live="polite">실시간 미리보기 · 자동 저장</span>
+            </div>
+            <div class="field" style="margin-top:10px">
+              <span id="vidPipModeLabel" style="font-size:12.5px;font-weight:800;color:var(--ink)">렌더 방식</span>
+              <div class="vid-mode-row" id="vidPipModes" role="group" aria-labelledby="vidPipModeLabel">
+                <button type="button" class="chip vid-mode is-on" data-vid-mode="free" aria-pressed="true">0원 내 사진/영상 모드</button>
+                <button type="button" class="chip vid-mode" data-vid-mode="api" aria-pressed="false">API 립싱크 모드 (선택)</button>
+              </div>
+            </div>
+            <div class="vid-info" id="vidPipFreeInfo">
+              <strong>0원 모드 — 내 사진/영상으로 바로</strong>
+              내 사진을 올리면 하단 원형 화자 PiP에 원형 크롭으로 반영됩니다. 녹음은 <b>쇼츠 · 3문장 녹음</b>에서 만든 내 목소리를 그대로 쓰고, 외부 API 호출·결제가 없습니다.
+            </div>
+            <div class="vid-info" id="vidPipApiInfo" hidden>
+              <strong>API 립싱크 모드 (선택) — 외부 호출 없음 · 안내만</strong>
+              HeyGen · Hedra · Sync Labs 같은 클라우드 립싱크 API를 쓰면 내 사진과 녹음으로 입 모양을 맞출 수 있습니다. <b>이 앱은 결제·외부 호출을 하지 않고</b>, 내 PC의 GPU도 필요 없습니다(노트북 GPU 0GB 무관 — 클라우드에서 처리). API 키·요금은 각 서비스에서 직접 확인하세요.
+              <ul>
+                <li><b>HeyGen</b> — 아바타 영상·립싱크 API, 유료 크레딧</li>
+                <li><b>Hedra</b> — 사진 한 장 + 음성 → 말하는 캐릭터</li>
+                <li><b>Sync Labs</b> — 영상·사진 립싱크 API</li>
+              </ul>
+            </div>
+            <div class="vid-form">
+              <div class="field field--wide"><label for="vidPipTitle">상단 타이틀 · 도표 카드 제목</label><input class="input" id="vidPipTitle" type="text" maxlength="80" autocomplete="off" placeholder="예: 오늘의 한마디 — 직접 만든 실력"></div>
+              <div class="field field--wide"><label for="vidPipSubKo">한글 자막</label><textarea class="textarea" id="vidPipSubKo" rows="2" maxlength="200" placeholder="예: 안녕하세요, 오늘은 준비한 이야기 한 가지를 들려드릴게요."></textarea></div>
+              <div class="field field--wide"><label for="vidPipSubEn">영어 자막 (선택)</label><input class="input" id="vidPipSubEn" type="text" maxlength="200" autocomplete="off" placeholder="Optional English subtitle"></div>
+              <div class="field"><label for="vidPipTheme">배경 테마</label>
+                <select class="input" id="vidPipTheme">
+                  <option value="light">라이트</option>
+                  <option value="dark">다크</option>
+                  <option value="blue">블루</option>
+                </select>
+              </div>
+              <div class="field"><label for="vidPipName">화자 이름</label><input class="input" id="vidPipName" type="text" maxlength="30" autocomplete="off" placeholder="예: 사장님"></div>
+              <div class="field field--wide"><label for="vidPipRole">화자 역할</label><input class="input" id="vidPipRole" type="text" maxlength="50" autocomplete="off" placeholder="예: 대표 · 15년 경력"></div>
+              <div class="field field--wide">
+                <label for="vidPipPhoto">내 사진 (원형 크롭 반영)</label>
+                <div class="vid-upload">
+                  <input type="file" id="vidPipPhoto" accept="image/*">
+                  <button type="button" class="btn btn--sm" id="vidPipPhotoClear" hidden>사진 빼기</button>
+                </div>
+                <p class="hint" id="vidPipPhotoMeta">사진은 이 브라우저 메모리에서만 미리보기로 쓰고, 저장소에는 파일명만 남깁니다.</p>
+              </div>
+              <label class="vid-check field--wide">
+                <input type="checkbox" id="vidPipAI" checked>
+                <span>AI 생성/보조 활용 표기 <span class="hint">(켜면 미리보기 하단에 표기 배지 표시 · 기본 ON)</span></span>
+              </label>
+            </div>
+            <div class="work-row" style="margin-top:12px">
+              <button type="button" class="btn btn--soft btn--sm" id="vidPipLoadShorts">🎬 쇼츠 · 3문장 불러오기</button>
+              <button type="button" class="btn btn--sm" data-view="shorts">쇼츠 녹음으로 이동 →</button>
+              <button type="button" class="btn btn--main btn--sm" id="vidPipDownload">⬇ PNG 다운로드</button>
+            </div>
+            <p class="hint" id="vidPipLoadStatus" role="status" aria-live="polite" style="margin-top:8px"></p>
+          </div>
+          <div class="vid-preview-wrap">
+            <canvas class="vid-canvas" id="vidPipCanvas" width="540" height="960" aria-label="원형 PiP 아바타 쇼츠 9:16 미리보기"></canvas>
+            <p class="vid-preview-meta" id="vidPipPreviewMeta">9:16 · 540×960 미리보기 · 0원 모드 · AI 표기 ON</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ② 화면 녹화 + 자막 쇼츠 -->
+      <div class="vid-panel" id="vidPanel-screen" data-vid-panel="screen" role="tabpanel" aria-label="화면 녹화 + 자막 쇼츠 레이아웃 프리셋" hidden>
+        <div class="vid-grid">
+          <div class="work-card">
+            <div class="work-row" style="justify-content:space-between">
+              <strong style="font-size:13.5px">화면 녹화 + 자막 쇼츠 레이아웃</strong>
+              <span class="status" id="vidScrStatus" role="status" aria-live="polite">실시간 미리보기 · 자동 저장</span>
+            </div>
+            <div class="vid-form">
+              <div class="field"><label for="vidScrLabelSel">상단 작은 라벨</label>
+                <select class="input" id="vidScrLabelSel">
+                  <option value="화면 녹화">화면 녹화</option>
+                  <option value="PC 화면 시연">PC 화면 시연</option>
+                  <option value="브라우저 작업">브라우저 작업</option>
+                  <option value="강의 자료">강의 자료</option>
+                </select>
+              </div>
+              <div class="field field--wide"><label for="vidScrSubtitle">하단 흰 한 줄 자막</label><input class="input" id="vidScrSubtitle" type="text" maxlength="80" autocomplete="off" placeholder="예: 이 화면에서 바로 3문장을 따라 읽어 보세요"></div>
+              <div class="field field--wide">
+                <label for="vidScrImage">중앙 16:9 화면 캡처 업로드 (선택)</label>
+                <div class="vid-upload">
+                  <input type="file" id="vidScrImage" accept="image/*">
+                  <button type="button" class="btn btn--sm" id="vidScrImageClear" hidden>이미지 빼기</button>
+                </div>
+                <p class="hint" id="vidScrImageMeta">올리지 않으면 깔끔한 기본 16:9 목업 카드가 그려집니다.</p>
+              </div>
+              <label class="vid-check field--wide">
+                <input type="checkbox" id="vidScrAI" checked>
+                <span>AI 생성/보조 활용 표기 <span class="hint">(미리보기 하단 배지 · 기본 ON)</span></span>
+              </label>
+            </div>
+            <div class="work-row" style="margin-top:12px">
+              <button type="button" class="btn btn--main btn--sm" id="vidScrDownload">⬇ PNG 다운로드</button>
+            </div>
+            <p class="hint" style="margin-top:8px">PC에 Python + FFmpeg만 있으면 <b>0원 · 10~20초</b>에 로컬 렌더됩니다. 클라우드·서버 비용 없음.</p>
+          </div>
+          <div class="vid-preview-wrap">
+            <canvas class="vid-canvas" id="vidScrCanvas" width="540" height="960" aria-label="화면 녹화 + 자막 쇼츠 9:16 미리보기"></canvas>
+            <p class="vid-preview-meta" id="vidScrPreviewMeta">9:16 · 540×960 미리보기 · AI 표기 ON</p>
+          </div>
+        </div>
+
+        <div class="work-card" style="margin-top:14px">
+          <div class="work-row" style="justify-content:space-between">
+            <strong style="font-size:13.5px">FFmpeg PC 워커 실행 명령어 · JSON 스펙 <span class="badge badge--soft">Python + FFmpeg 0원 · 10~20초</span></strong>
+            <span class="status" id="vidScrSpecStatus" role="status" aria-live="polite">실시간 생성</span>
+          </div>
+          <div class="vid-subhead">
+            <span class="vid-outname">실행 명령어 (ffmpeg)</span>
+            <span class="vid-subacts"><button type="button" class="btn btn--sm" id="vidScrCmdCopy">명령어 복사</button></span>
+          </div>
+          <pre class="vid-code" id="vidScrCmd" aria-live="polite" tabindex="0"></pre>
+          <div class="vid-subhead">
+            <span class="vid-outname">ffmpeg-screen-spec.json</span>
+            <span class="hint" id="vidScrSpecMeta"></span>
+            <span class="vid-subacts">
+              <button type="button" class="btn btn--sm" id="vidScrSpecCopy">JSON 복사</button>
+              <button type="button" class="btn btn--sm btn--main" id="vidScrSpecDownload">JSON 다운로드</button>
+            </span>
+          </div>
+          <pre class="vid-code vid-code--light" id="vidScrSpecPreview" aria-live="polite" tabindex="0"></pre>
+        </div>
+      </div>
+
+      <!-- ③ 레퍼런스 포맷 → CapCut 초안 -->
+      <div class="vid-panel" id="vidPanel-capcut" data-vid-panel="capcut" role="tabpanel" aria-label="레퍼런스 포맷 → CapCut 초안 내보내기" hidden>
+        <div class="vid-ban" id="vidBanNotice" role="note">
+          <strong>⚠️ 타인 영상 무단 다운로드·재사용 절대 금지</strong>
+          레퍼런스 영상은 <b>구조 · 후크 · 자막 리듬만 메모</b>로 참고합니다. 남의 영상 파일·화면·음원은 내려받거나 재사용하지 말고, 아래 씬 매핑에는 내 사진·내 이야기·내 도표만 넣어 새 영상을 만드세요.
+        </div>
+
+        <div class="work-card" style="margin-top:12px">
+          <div class="work-row" style="justify-content:space-between">
+            <strong style="font-size:13.5px">1단계 · 레퍼런스 구조 · 후크 · 자막 리듬 메모</strong>
+            <span class="work-row" style="gap:6px">
+              <button type="button" class="btn btn--soft btn--sm" id="vidRefLoadGen">✨ 한마디 제너레이터 불러오기</button>
+              <button type="button" class="btn btn--soft btn--sm" id="vidRefLoadShorts">🎬 쇼츠 · 3문장 불러오기</button>
+            </span>
+          </div>
+          <div class="vid-form">
+            <div class="field field--wide"><label for="vidCapTitle">내 영상 제목 (선택)</label><input class="input" id="vidCapTitle" type="text" maxlength="80" autocomplete="off" placeholder="예: 직접 만든 실력, 3문장으로 소개합니다"></div>
+            <div class="field field--wide"><label for="vidRefMemo">레퍼런스 메모 (구조·후크·자막 리듬 — 영상 파일 아님)</label><textarea class="textarea" id="vidRefMemo" rows="3" maxlength="800" placeholder="예: 0~3초 질문 후크 → 3~7초 내 사진 3장 → 7~10초 도표 → 10~13초 엔딩 CTA. 자막은 한 줄 12자 이내, 2초마다 교체."></textarea></div>
+          </div>
+        </div>
+
+        <div class="work-card" style="margin-top:12px">
+          <div class="work-row" style="justify-content:space-between">
+            <strong style="font-size:13.5px">2단계 · 내 사진/이야기/도표 씬 매핑 <span class="badge badge--soft">권장 3~5개</span></strong>
+            <span class="status" id="vidSceneStatus" role="status" aria-live="polite">3개 씬</span>
+          </div>
+          <p class="hint" style="margin-top:4px">씬마다 유형(사진/이야기/도표/엔딩) · 길이(초) · 화면 문구 · 자막 · 내 소재 메모를 적습니다. 최소 3개 · 최대 5개.</p>
+          <div class="vid-scenes" id="vidScenes" aria-live="polite"></div>
+          <div class="work-row" style="margin-top:10px">
+            <button type="button" class="btn btn--soft btn--sm" id="vidSceneAdd">+ 씬 추가</button>
+          </div>
+        </div>
+
+        <div class="work-card" style="margin-top:12px">
+          <div class="work-row" style="justify-content:space-between">
+            <strong style="font-size:13.5px">3단계 · 내보낼 초안 파일 3개 (실시간)</strong>
+            <span class="status" id="vidOutStatus" role="status" aria-live="polite">입력하면 바로 갱신됩니다</span>
+          </div>
+          <div class="vid-out-tabs" id="vidOutTabs" role="tablist" aria-label="CapCut 초안 파일 미리보기">
+            <button type="button" class="vid-out-tab is-on" role="tab" aria-selected="true" data-vid-out="draft">draft_content.json</button>
+            <button type="button" class="vid-out-tab" role="tab" aria-selected="false" data-vid-out="brief">capcut-brief.json</button>
+            <button type="button" class="vid-out-tab" role="tab" aria-selected="false" data-vid-out="job">ffmpeg-render-job.json</button>
+          </div>
+          <div class="vid-outhead">
+            <span class="vid-outname" id="vidOutName">draft_content.json</span>
+            <span class="hint" id="vidOutMeta"></span>
+            <span class="vid-outacts">
+              <button type="button" class="btn btn--sm" id="vidOutCopy">복사</button>
+              <button type="button" class="btn btn--sm btn--main" id="vidOutDownload">다운로드</button>
+            </span>
+          </div>
+          <pre class="vid-code vid-code--light" id="vidOutPreview" aria-live="polite" tabindex="0"></pre>
         </div>
       </div>
     </section>
