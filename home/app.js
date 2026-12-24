@@ -1,5 +1,5 @@
 /* 콘텐츠 스튜디오 v2.0 작업실 (순수 웹앱 셸)
-   오늘 작업실 · 한마디 제너레이터 · 블로그/카드뉴스 초안 편집 · 따라 읽는 3문장 녹음(MediaRecorder) · 멀티 계정·설정 · GEO 홈페이지 생성기(index.html · llms.txt · robots.txt · sitemap.xml)
+   오늘 작업실 · 한마디 제너레이터 · 블로그/카드뉴스 초안 편집 · 따라 읽는 3문장 녹음(MediaRecorder) · 멀티 계정·설정 · GEO 홈페이지 생성기(index.html · llms.txt · robots.txt · sitemap.xml) · PiP · CapCut 3종 스튜디오(원형 PiP 아바타 쇼츠 · 화면 녹화 + 자막 쇼츠 · 레퍼런스 → CapCut 초안)
    외부 CDN 의존성 없음. 모든 상태는 이 브라우저 localStorage 에만 저장됩니다. */
 (function () {
   'use strict';
@@ -12,7 +12,8 @@
     shorts: 'cs_v2_shorts_v1',
     accounts: 'cs_v2_accounts_v1',
     recMeta: 'cs_v2_recmeta_v1',
-    geo: 'cs_v2_geo_v1'
+    geo: 'cs_v2_geo_v1',
+    video: 'cs_v2_video_v1'
   };
   var GEMINI_MODEL = 'gemini-2.5-flash';
   var GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/';
@@ -103,7 +104,8 @@
     card: { label: '🃏 카드뉴스', doc: '카드뉴스' },
     shorts: { label: '🎬 쇼츠 · 3문장 녹음', doc: '쇼츠 · 3문장 녹음' },
     settings: { label: '⚙️ 멀티 계정 · 설정', doc: '멀티 계정 · 설정' },
-    geo: { label: '🌐 GEO 홈페이지', doc: 'GEO 홈페이지' }
+    geo: { label: '🌐 GEO 홈페이지', doc: 'GEO 홈페이지' },
+    video: { label: '🎥 PiP · CapCut', doc: 'PiP · CapCut' }
   };
   var sideLinks = Array.prototype.slice.call(document.querySelectorAll('.side-link[data-view]'));
   var panels = Array.prototype.slice.call(document.querySelectorAll('.view[data-panel]'));
@@ -148,6 +150,7 @@
     if (name === 'home') renderDashboard();
     if (name === 'blog') renderBlogAccount();
     if (name === 'geo') renderGeoPreview();
+    if (name === 'video') { renderVideoTabs(); drawPipCanvas(); drawScrCanvas(); }
     if (!opts || opts.scrollTop !== false) {
       window.scrollTo(0, 0);
     }
@@ -1954,6 +1957,1306 @@
     renderGeoPreview();
   }
 
+  /* ── PiP · CapCut 3종 스튜디오 (원형 PiP / 화면 녹화 + 자막 / 레퍼런스 → CapCut 초안) ── */
+  var VIDEO_TABS = ['pip', 'screen', 'capcut'];
+  var VIDEO_OUTS = [
+    { id: 'draft', file: 'draft_content.json', mime: 'application/json' },
+    { id: 'brief', file: 'capcut-brief.json', mime: 'application/json' },
+    { id: 'job', file: 'ffmpeg-render-job.json', mime: 'application/json' }
+  ];
+  var VIDEO_PIP_THEMES = ['light', 'dark', 'blue'];
+  var VIDEO_PIP_MODES = ['free', 'api'];
+  var VIDEO_SCREEN_LABELS = ['화면 녹화', 'PC 화면 시연', '브라우저 작업', '강의 자료'];
+  var CAPCUT_TYPES = ['사진', '이야기', '도표', '엔딩'];
+  var VIDEO_SCENE_MIN = 3;
+  var VIDEO_SCENE_MAX = 5;
+  var VIDEO_DEFAULT_PIP = {
+    title: '오늘의 한마디 — 직접 만든 실력',
+    subKo: DEFAULT_LINES[0],
+    subEn: 'Hi, today I want to share one story I prepared for you.',
+    theme: 'light',
+    name: '사장님',
+    role: '대표',
+    mode: 'free',
+    aiDisclosure: true,
+    photoName: ''
+  };
+  var VIDEO_DEFAULT_SCREEN = {
+    label: '화면 녹화',
+    subtitle: '이 화면에서 바로 3문장을 따라 읽어 보세요',
+    aiDisclosure: true,
+    imageName: ''
+  };
+  var VIDEO_DEFAULT_CAPCUT = { title: '', refMemo: '', activeOut: 'draft' };
+  var PIP_THEMES = {
+    light: { bg1: '#f8fafc', bg2: '#e0e7ff', blob1: '#bfdbfe', blob2: '#fde68a', blob3: '#bbf7d0', card: 'rgba(255,255,255,.93)', cardLine: '#dbe3ef', ink: '#111827', ink2: '#374151', chip: '#eef4ff', chipInk: '#1d4ed8', ring: '#2563eb', caption: '#111827', captionEn: '#4b5563', badgeBg: 'rgba(17,24,39,.84)', badgeInk: '#ffffff', avatarBg: '#dbeafe', avatarInk: '#64748b' },
+    dark: { bg1: '#0b1220', bg2: '#111827', blob1: '#1e3a8a', blob2: '#0f766e', blob3: '#312e81', card: 'rgba(17,24,39,.8)', cardLine: 'rgba(148,163,184,.35)', ink: '#f8fafc', ink2: '#cbd5e1', chip: 'rgba(37,99,235,.38)', chipInk: '#bfdbfe', ring: '#60a5fa', caption: '#ffffff', captionEn: '#cbd5e1', badgeBg: 'rgba(248,250,252,.92)', badgeInk: '#111827', avatarBg: '#1e293b', avatarInk: '#94a3b8' },
+    blue: { bg1: '#0b2559', bg2: '#1d4ed8', blob1: '#38bdf8', blob2: '#818cf8', blob3: '#22d3ee', card: 'rgba(255,255,255,.95)', cardLine: '#c7d9ff', ink: '#0f172a', ink2: '#334155', chip: '#eef4ff', chipInk: '#1d4ed8', ring: '#fde047', caption: '#ffffff', captionEn: '#dbeafe', badgeBg: 'rgba(15,23,42,.84)', badgeInk: '#ffffff', avatarBg: '#dbeafe', avatarInk: '#64748b' }
+  };
+
+  function capcutDefaultScenes() {
+    return [
+      { type: '사진', sec: 3, screen: '표지 — 내 사진 한 장', subtitle: DEFAULT_LINES[0], material: '내 대표 사진 1장 (가게·작업물)' },
+      { type: '도표', sec: 4, screen: '핵심 도표 — 직접 만든 실력', subtitle: DEFAULT_LINES[1], material: '내가 만든 표·도표 캡처 1장' },
+      { type: '엔딩', sec: 3, screen: '마무리 · 궁금한 점은 편하게', subtitle: DEFAULT_LINES[2], material: '마무리 사진 또는 로고' }
+    ];
+  }
+  function normalizeCapcutScene(s, i) {
+    var o = (s && typeof s === 'object') ? s : {};
+    var type = (typeof o.type === 'string' && CAPCUT_TYPES.indexOf(o.type) >= 0) ? o.type : CAPCUT_TYPES[i % CAPCUT_TYPES.length];
+    var sec = parseInt(o.sec, 10);
+    if (!sec || sec < 1) sec = 3;
+    if (sec > 15) sec = 15;
+    return {
+      type: type,
+      sec: sec,
+      screen: typeof o.screen === 'string' ? o.screen.slice(0, 80) : '',
+      subtitle: typeof o.subtitle === 'string' ? o.subtitle.slice(0, 120) : '',
+      material: typeof o.material === 'string' ? o.material.slice(0, 120) : ''
+    };
+  }
+  function clampCapcutScenes(raw) {
+    var defs = capcutDefaultScenes();
+    var list = [];
+    if (Array.isArray(raw)) {
+      for (var i = 0; i < raw.length && list.length < VIDEO_SCENE_MAX; i++) {
+        var it = raw[i];
+        if (!it || typeof it !== 'object') continue;
+        list.push(normalizeCapcutScene(it, list.length));
+      }
+    }
+    for (var j = list.length; j < VIDEO_SCENE_MIN; j++) list.push(normalizeCapcutScene(defs[j], j));
+    return list;
+  }
+  function loadVideoState() {
+    var st = {
+      activeTab: 'pip',
+      pip: { title: VIDEO_DEFAULT_PIP.title, subKo: VIDEO_DEFAULT_PIP.subKo, subEn: VIDEO_DEFAULT_PIP.subEn, theme: VIDEO_DEFAULT_PIP.theme, name: VIDEO_DEFAULT_PIP.name, role: VIDEO_DEFAULT_PIP.role, mode: VIDEO_DEFAULT_PIP.mode, aiDisclosure: true, photoName: '' },
+      screen: { label: VIDEO_DEFAULT_SCREEN.label, subtitle: VIDEO_DEFAULT_SCREEN.subtitle, aiDisclosure: true, imageName: '' },
+      capcut: { title: '', refMemo: '', activeOut: 'draft', scenes: capcutDefaultScenes() },
+      ts: 0
+    };
+    var s = readJSON(LS.video, null);
+    if (!s || typeof s !== 'object') return st;
+    if (VIDEO_TABS.indexOf(s.activeTab) >= 0) st.activeTab = s.activeTab;
+    var p = (s.pip && typeof s.pip === 'object') ? s.pip : {};
+    if (typeof p.title === 'string') st.pip.title = p.title.slice(0, 80);
+    if (typeof p.subKo === 'string') st.pip.subKo = p.subKo.slice(0, 200);
+    if (typeof p.subEn === 'string') st.pip.subEn = p.subEn.slice(0, 200);
+    if (typeof p.name === 'string') st.pip.name = p.name.slice(0, 30);
+    if (typeof p.role === 'string') st.pip.role = p.role.slice(0, 50);
+    if (typeof p.photoName === 'string') st.pip.photoName = p.photoName.slice(0, 120);
+    if (VIDEO_PIP_THEMES.indexOf(p.theme) >= 0) st.pip.theme = p.theme;
+    if (VIDEO_PIP_MODES.indexOf(p.mode) >= 0) st.pip.mode = p.mode;
+    if (p.aiDisclosure === false) st.pip.aiDisclosure = false;
+    var sc = (s.screen && typeof s.screen === 'object') ? s.screen : {};
+    if (typeof sc.label === 'string' && VIDEO_SCREEN_LABELS.indexOf(sc.label) >= 0) st.screen.label = sc.label;
+    if (typeof sc.subtitle === 'string') st.screen.subtitle = sc.subtitle.slice(0, 80);
+    if (typeof sc.imageName === 'string') st.screen.imageName = sc.imageName.slice(0, 120);
+    if (sc.aiDisclosure === false) st.screen.aiDisclosure = false;
+    var c = (s.capcut && typeof s.capcut === 'object') ? s.capcut : {};
+    if (typeof c.title === 'string') st.capcut.title = c.title.slice(0, 80);
+    if (typeof c.refMemo === 'string') st.capcut.refMemo = c.refMemo.slice(0, 800);
+    if (c.activeOut === 'brief' || c.activeOut === 'job' || c.activeOut === 'draft') st.capcut.activeOut = c.activeOut;
+    st.capcut.scenes = clampCapcutScenes(c.scenes);
+    st.ts = s.ts || 0;
+    return st;
+  }
+  var videoState = loadVideoState();
+  var videoPipPhoto = null;    /* 업로드한 내 사진 — 메모리 전용(저장소에는 파일명만) */
+  var videoScreenImage = null; /* 업로드한 화면 캡처 — 메모리 전용(저장소에는 파일명만) */
+  var videoScrOut = { cmd: '', spec: '' };
+  var videoCapOut = { draft: '', brief: '', job: '' };
+
+  function videoHasContent() {
+    var p = videoState.pip, s = videoState.screen, c = videoState.capcut, d = VIDEO_DEFAULT_PIP;
+    if (p.title !== d.title || p.subKo !== d.subKo || p.subEn !== d.subEn || p.name !== d.name || p.role !== d.role || p.theme !== d.theme || p.mode !== d.mode || p.aiDisclosure !== true || (p.photoName || '') !== '') return true;
+    if (s.label !== VIDEO_DEFAULT_SCREEN.label || s.subtitle !== VIDEO_DEFAULT_SCREEN.subtitle || s.aiDisclosure !== true || (s.imageName || '') !== '') return true;
+    if ((c.title || '').trim() || (c.refMemo || '').trim()) return true;
+    var defs = capcutDefaultScenes();
+    if (c.scenes.length !== defs.length) return true;
+    for (var i = 0; i < defs.length; i++) {
+      if (c.scenes[i].type !== defs[i].type || c.scenes[i].sec !== defs[i].sec || c.scenes[i].screen !== defs[i].screen || c.scenes[i].subtitle !== defs[i].subtitle || c.scenes[i].material !== defs[i].material) return true;
+    }
+    return false;
+  }
+  function videoTabShort() {
+    if (videoState.activeTab === 'screen') return '화면 녹화';
+    if (videoState.activeTab === 'capcut') return 'CapCut 초안';
+    return '원형 PiP';
+  }
+  function videoModeShort() { return videoState.pip.mode === 'api' ? 'API 립싱크' : '0원 모드'; }
+  function videoSummary() {
+    return videoTabShort() + ' · 씬 ' + videoState.capcut.scenes.length + '개 · ' + videoModeShort();
+  }
+  function saveVideo() {
+    videoState.ts = Date.now();
+    writeJSON(LS.video, videoState);
+  }
+  function blobDownload(filename, blob) {
+    try {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      window.setTimeout(function () {
+        if (a.parentNode) a.parentNode.removeChild(a);
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      }, 1500);
+    } catch (e) {
+      toast('다운로드를 시작하지 못했습니다');
+    }
+  }
+  function downloadCanvasPng(cv, filename) {
+    if (!cv) return;
+    try {
+      if (typeof cv.toBlob === 'function') {
+        cv.toBlob(function (blob) {
+          if (!blob) { toast('PNG를 만들지 못했습니다'); return; }
+          blobDownload(filename, blob);
+          toast(filename + ' 다운로드 시작');
+        }, 'image/png');
+      } else {
+        var a = document.createElement('a');
+        a.href = cv.toDataURL('image/png');
+        a.download = filename;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        window.setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+      }
+    } catch (e) {
+      toast('PNG 다운로드를 시작하지 못했습니다');
+    }
+  }
+
+  /* ── Canvas 드로잉 유틸 ── */
+  function cvFont(weight, size) {
+    return weight + ' ' + size + 'px "Pretendard","Pretendard Variable",-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif';
+  }
+  function cvRoundRect(ctx, x, y, w, h, r) {
+    var rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.arcTo(x + w, y, x + w, y + rr, rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+    ctx.lineTo(x + rr, y + h);
+    ctx.arcTo(x, y + h, x, y + h - rr, rr);
+    ctx.lineTo(x, y + rr);
+    ctx.arcTo(x, y, x + rr, y, rr);
+    ctx.closePath();
+  }
+  function cvWrap(ctx, text, maxW) {
+    var out = [];
+    String(text == null ? '' : text).split(/\r?\n/).forEach(function (para) {
+      var p = para.trim();
+      if (!p) { out.push(''); return; }
+      var words = p.split(/\s+/);
+      var line = '';
+      function flush() { if (line) { out.push(line); line = ''; } }
+      words.forEach(function (w) {
+        var cand = line ? line + ' ' + w : w;
+        if (ctx.measureText(cand).width <= maxW) { line = cand; return; }
+        flush();
+        if (ctx.measureText(w).width <= maxW) { line = w; return; }
+        var chunk = '';
+        for (var i = 0; i < w.length; i++) {
+          var c2 = chunk + w.charAt(i);
+          if (ctx.measureText(c2).width > maxW && chunk) { out.push(chunk); chunk = w.charAt(i); }
+          else chunk = c2;
+        }
+        line = chunk;
+      });
+      flush();
+    });
+    return out;
+  }
+  function cvDrawWrapped(ctx, text, x, y, maxW, lineH, maxLines, align) {
+    var lines = cvWrap(ctx, text, maxW);
+    if (maxLines && lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      var last = lines[maxLines - 1];
+      while (last.length > 1 && ctx.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+      lines[maxLines - 1] = last + '…';
+    }
+    ctx.textAlign = (align === 'center') ? 'center' : 'left';
+    var ax = (align === 'center') ? x + maxW / 2 : x;
+    lines.forEach(function (ln, i) {
+      if (ln) ctx.fillText(ln, ax, y + i * lineH);
+    });
+    return { lines: lines.length, endY: y + lines.length * lineH };
+  }
+  function cvBlob(ctx, cx, cy, r, color, alpha) {
+    var rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    rg.addColorStop(0, color);
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  function cvCoverImage(ctx, img, dx, dy, dw, dh) {
+    var iw = img.naturalWidth || img.width || 1;
+    var ih = img.naturalHeight || img.height || 1;
+    var ia = iw / ih, ta = dw / dh, sx, sy, sw, sh;
+    if (ia > ta) { sh = ih; sw = sh * ta; sx = (iw - sw) / 2; sy = 0; }
+    else { sw = iw; sh = sw / ta; sx = 0; sy = (ih - sh) / 2; }
+    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  }
+  function cvBadge(ctx, text, x, y, fontPx, bg, ink, maxW) {
+    var fs = fontPx;
+    ctx.font = cvFont(700, fs);
+    while (fs > 10 && ctx.measureText(text).width + 28 > maxW) { fs -= 1; ctx.font = cvFont(700, fs); }
+    var w = ctx.measureText(text).width + 28;
+    var h = fs + 15;
+    ctx.fillStyle = bg;
+    cvRoundRect(ctx, x, y, w, h, h / 2);
+    ctx.fill();
+    ctx.fillStyle = ink;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + 14, y + h / 2 + 1);
+    return w;
+  }
+
+  /* ── ① 원형 PiP 아바타 쇼츠 Canvas ── */
+  function drawPipCanvas() {
+    var cv = byId('vidPipCanvas');
+    if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d');
+    var W = cv.width, H = cv.height;
+    var st = videoState.pip;
+    var th = PIP_THEMES[st.theme] || PIP_THEMES.light;
+    var g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, th.bg1);
+    g.addColorStop(1, th.bg2);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    cvBlob(ctx, 110, 150, 260, th.blob1, 0.72);
+    cvBlob(ctx, 450, 330, 240, th.blob2, 0.55);
+    cvBlob(ctx, 120, 800, 280, th.blob3, 0.5);
+    ctx.save();
+    ctx.globalAlpha = 0.1;
+    ctx.strokeStyle = th.ink;
+    ctx.lineWidth = 1;
+    for (var gy = 60; gy < H; gy += 60) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    ctx.restore();
+    /* 상단 작은 안내 칩 */
+    cvBadge(ctx, '9:16 쇼츠 · 원형 PiP 아바타', 28, 30, 18, th.badgeBg, th.badgeInk, W - 56);
+    /* 중앙 카드 / 도표 */
+    var cx = 40, cyTop = 164, cw = W - 80, ch = 296;
+    ctx.fillStyle = th.card;
+    cvRoundRect(ctx, cx, cyTop, cw, ch, 26);
+    ctx.fill();
+    ctx.strokeStyle = th.cardLine;
+    ctx.lineWidth = 2;
+    cvRoundRect(ctx, cx, cyTop, cw, ch, 26);
+    ctx.stroke();
+    ctx.fillStyle = th.chip;
+    cvRoundRect(ctx, cx + 22, cyTop + 20, 122, 30, 15);
+    ctx.fill();
+    ctx.fillStyle = th.chipInk;
+    ctx.font = cvFont(800, 16);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('도표 카드', cx + 38, cyTop + 36);
+    ctx.fillStyle = th.ink;
+    ctx.font = cvFont(800, 30);
+    ctx.textBaseline = 'top';
+    cvDrawWrapped(ctx, ((st.title || '').trim() || '제목을 입력해 보세요'), cx + 24, cyTop + 64, cw - 48, 38, 2, 'left');
+    var baseY = cyTop + ch - 22, bh = 24, gap = 10, bx = cx + 24, bw = cw - 48;
+    var vals = [0.74, 0.52, 0.92];
+    var barColors = ['#2563eb', '#0d9488', '#f59e0b'];
+    for (var bi = 0; bi < 3; bi++) {
+      var rowY = baseY - (3 - bi) * (bh + gap) + gap;
+      ctx.fillStyle = th.chip;
+      cvRoundRect(ctx, bx, rowY, bw, bh, 12);
+      ctx.fill();
+      ctx.fillStyle = barColors[bi];
+      cvRoundRect(ctx, bx, rowY, Math.max(24, Math.round(bw * vals[bi])), bh, 12);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = cvFont(800, 14);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(bi + 1), bx + 10, rowY + bh / 2 + 1);
+    }
+    /* 한글 · 영어 자막 */
+    var subY = cyTop + ch + 30;
+    ctx.textBaseline = 'top';
+    ctx.font = cvFont(800, 26);
+    ctx.fillStyle = th.caption;
+    ctx.shadowColor = (st.theme === 'light') ? 'rgba(255,255,255,.85)' : 'rgba(0,0,0,.55)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
+    var ko = (st.subKo || '').trim();
+    var kRes = cvDrawWrapped(ctx, ko || '한글 자막을 입력해 보세요', 40, subY, W - 80, 34, 3, 'center');
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    var en = (st.subEn || '').trim();
+    if (en) {
+      ctx.font = cvFont(600, 18);
+      ctx.fillStyle = th.captionEn;
+      cvDrawWrapped(ctx, en, 44, subY + kRes.lines * 34 + 6, W - 88, 24, 2, 'center');
+    }
+    /* 하단 원형 화자 PiP */
+    var pcx = W / 2, pcy = 752, pr = 82;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(pcx, pcy, pr, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = th.avatarBg;
+    ctx.fillRect(pcx - pr, pcy - pr, pr * 2, pr * 2);
+    if (videoPipPhoto) {
+      cvCoverImage(ctx, videoPipPhoto, pcx - pr, pcy - pr, pr * 2, pr * 2);
+    } else {
+      ctx.fillStyle = th.avatarInk;
+      ctx.beginPath();
+      ctx.arc(pcx, pcy - 18, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(pcx, pcy + 74, 60, 54, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(pcx, pcy, pr + 2, 0, Math.PI * 2);
+    ctx.strokeStyle = th.ring;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    /* 화자 이름 · 역할 */
+    var nm = ((st.name || '').trim() || '화자 이름');
+    var role = (st.role || '').trim();
+    var nmTxt = role ? (nm + ' · ' + role) : nm;
+    ctx.font = cvFont(800, 18);
+    var nmW = Math.min(ctx.measureText(nmTxt).width + 30, W - 56);
+    ctx.fillStyle = th.badgeBg;
+    cvRoundRect(ctx, pcx - nmW / 2, 852, nmW, 36, 18);
+    ctx.fill();
+    ctx.fillStyle = th.badgeInk;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(nmTxt, pcx, 871, W - 80);
+    /* AI 생성/보조 활용 표기 배지 */
+    if (st.aiDisclosure !== false) {
+      var aiTxt = (st.mode === 'api') ? 'AI 생성/보조 활용 표기 · API 립싱크(선택) 안내' : 'AI 생성/보조 활용 표기';
+      cvBadge(ctx, aiTxt, 22, 912, 16, th.badgeBg, th.badgeInk, W - 44);
+    }
+  }
+
+  /* ── ② 화면 녹화 + 자막 쇼츠 Canvas ── */
+  function drawScreenMockup(ctx, x, y, w, h) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(x, y, w, h);
+    /* 브라우저 상단 바 */
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(x, y, w, 26);
+    var dots = ['#f87171', '#fbbf24', '#34d399'];
+    for (var di = 0; di < 3; di++) {
+      ctx.beginPath();
+      ctx.arc(x + 18 + di * 15, y + 13, 4, 0, Math.PI * 2);
+      ctx.fillStyle = dots[di];
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffffff';
+    cvRoundRect(ctx, x + 66, y + 6, 220, 14, 7);
+    ctx.fill();
+    /* 왼쪽 사이드바 */
+    ctx.fillStyle = '#eef2ff';
+    ctx.fillRect(x, y + 26, 76, h - 26);
+    for (var si = 0; si < 6; si++) {
+      ctx.fillStyle = (si === 0) ? '#60a5fa' : '#c7d9ff';
+      cvRoundRect(ctx, x + 12, y + 42 + si * 22, si === 0 ? 52 : 44, 7, 3.5);
+      ctx.fill();
+    }
+    /* 본문 헤더 */
+    ctx.fillStyle = 'rgba(17,24,39,.82)';
+    cvRoundRect(ctx, x + 92, y + 42, 132, 12, 6);
+    ctx.fill();
+    ctx.fillStyle = '#cbd5e1';
+    cvRoundRect(ctx, x + 92, y + 62, 210, 7, 3.5);
+    ctx.fill();
+    /* 2x2 카드 */
+    var colX = [x + 92, x + 280], rowY = [y + 86, y + 176];
+    var strip = ['#2563eb', '#0d9488', '#f59e0b', '#7c3aed'];
+    var ci = 0;
+    for (var r = 0; r < 2; r++) {
+      for (var c = 0; c < 2; c++) {
+        var cw2 = 170, ch2 = 76;
+        ctx.fillStyle = '#ffffff';
+        cvRoundRect(ctx, colX[c], rowY[r], cw2, ch2, 10);
+        ctx.fill();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.5;
+        cvRoundRect(ctx, colX[c], rowY[r], cw2, ch2, 10);
+        ctx.stroke();
+        ctx.fillStyle = strip[ci % 4];
+        cvRoundRect(ctx, colX[c] + 10, rowY[r] + 10, 68, 8, 4);
+        ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        cvRoundRect(ctx, colX[c] + 10, rowY[r] + 28, 140, 6, 3);
+        ctx.fill();
+        cvRoundRect(ctx, colX[c] + 10, rowY[r] + 42, 112, 6, 3);
+        ctx.fill();
+        cvRoundRect(ctx, colX[c] + 10, rowY[r] + 56, 84, 6, 3);
+        ctx.fill();
+        ci++;
+      }
+    }
+  }
+  function drawScrCanvas() {
+    var cv = byId('vidScrCanvas');
+    if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d');
+    var W = cv.width, H = cv.height;
+    var st = videoState.screen;
+    var g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#0b1020');
+    g.addColorStop(0.55, '#111827');
+    g.addColorStop(1, '#0f172a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    cvBlob(ctx, 120, 180, 280, '#1d4ed8', 0.55);
+    cvBlob(ctx, 430, 420, 260, '#0f766e', 0.45);
+    cvBlob(ctx, 140, 800, 280, '#4f46e5', 0.45);
+    ctx.save();
+    ctx.globalAlpha = 0.08;
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    for (var gy = 60; gy < H; gy += 60) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    ctx.restore();
+    /* 상단 작은 라벨 */
+    var label = st.label || VIDEO_SCREEN_LABELS[0];
+    ctx.font = cvFont(700, 17);
+    var tw = ctx.measureText(label).width;
+    var lw = Math.min(62 + tw + 16, W - 56);
+    ctx.fillStyle = 'rgba(15,23,42,.74)';
+    cvRoundRect(ctx, 28, 240, lw, 34, 17);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148,163,184,.4)';
+    ctx.lineWidth = 1.5;
+    cvRoundRect(ctx, 28, 240, lw, 34, 17);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(46, 257, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#f87171';
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 60, 258, W - 104);
+    /* 중앙 16:9 슬롯 */
+    var sx = 30, sy = 304, sw = 480, sh = 270;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.55)';
+    ctx.shadowBlur = 26;
+    ctx.shadowOffsetY = 10;
+    ctx.fillStyle = '#000000';
+    cvRoundRect(ctx, sx, sy, sw, sh, 18);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    cvRoundRect(ctx, sx, sy, sw, sh, 18);
+    ctx.clip();
+    if (videoScreenImage) cvCoverImage(ctx, videoScreenImage, sx, sy, sw, sh);
+    else drawScreenMockup(ctx, sx, sy, sw, sh);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(226,232,240,.55)';
+    ctx.lineWidth = 3;
+    cvRoundRect(ctx, sx, sy, sw, sh, 18);
+    ctx.stroke();
+    /* 하단 흰 한 줄 자막 */
+    ctx.strokeStyle = 'rgba(255,255,255,.26)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(170, 784);
+    ctx.lineTo(370, 784);
+    ctx.stroke();
+    var sub = ((st.subtitle || '').trim() || '자막을 입력해 보세요');
+    var fs = 30;
+    ctx.font = cvFont(800, fs);
+    while (fs > 14 && ctx.measureText(sub).width > W - 56) { fs -= 2; ctx.font = cvFont(800, fs); }
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,.65)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2;
+    ctx.fillText(sub, W / 2, 824);
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    /* AI 표기 배지 */
+    if (st.aiDisclosure !== false) {
+      cvBadge(ctx, 'AI 생성/보조 활용 표기', 22, 912, 16, 'rgba(15,23,42,.84)', '#ffffff', W - 44);
+    }
+  }
+
+  /* ── ② FFmpeg PC 워커 명령어 · JSON 스펙 ── */
+  function sanitizeAssetName(name, fb) {
+    var s = String(name || '').trim().replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, '-');
+    return s || fb;
+  }
+  function ffmpegDrawTextEsc(s) {
+    return String(s == null ? '' : s)
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, '\u2019')
+      .replace(/:/g, '\\:')
+      .replace(/%/g, '\\%')
+      .replace(/[\[\];]/g, ' ')
+      .replace(/\r?\n/g, ' ');
+  }
+  function buildScreenFfmpegCmd(sub, label, src, aiOn) {
+    var font = "fontfile='C\\:/Windows/Fonts/malgunbd.ttf'";
+    var t1 = "drawtext=" + font + ":text='" + ffmpegDrawTextEsc(label) + "':fontsize=30:fontcolor=white:x=60:y=500:box=1:boxcolor=black@0.55:boxborderw=14";
+    var t2 = "drawtext=" + font + ":text='" + ffmpegDrawTextEsc(sub) + "':fontsize=54:fontcolor=white:x=(w-text_w)/2:y=1640:shadowcolor=black@0.6:shadowx=0:shadowy=3";
+    var t3 = aiOn ? (",drawtext=" + font + ":text='AI 생성/보조 활용 표기':fontsize=28:fontcolor=white:x=60:y=1800:box=1:boxcolor=black@0.55:boxborderw=12") : '';
+    return 'ffmpeg -y -loop 1 -t 8 -i ' + src + ' -filter_complex "[0:v]split=2[bg][fg];'
+      + '[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=32,eq=brightness=-0.28[bb];'
+      + '[fg]scale=960:540:force_original_aspect_ratio=decrease,pad=960:540:(ow-iw)/2:(oh-ih)/2:black[pl];'
+      + '[bb][pl]overlay=60:608[v1];[v1]' + t1 + ',' + t2 + t3 + '[v2]" '
+      + '-map "[v2]" -c:v libx264 -pix_fmt yuv420p -r 30 screen-shorts.mp4';
+  }
+  function buildScreenSpec() {
+    var st = videoState.screen;
+    var sub = (st.subtitle || '').trim() || '자막을 입력해 보세요';
+    var label = st.label || VIDEO_SCREEN_LABELS[0];
+    var uploaded = !!(st.imageName || '').trim();
+    var src = uploaded ? sanitizeAssetName(st.imageName, 'screen.png') : 'screen.png';
+    var aiOn = st.aiDisclosure !== false;
+    var cmd = buildScreenFfmpegCmd(sub, label, src, aiOn);
+    var obj = {
+      format: 'screen-shorts-ffmpeg-spec',
+      version: '1.0',
+      createdAt: new Date().toISOString(),
+      canvas: { width: 1080, height: 1920, ratio: '9:16', fps: 30 },
+      source: src,
+      sourceNote: uploaded ? ('업로드한 화면 캡처: ' + st.imageName + ' (이 브라우저 메모리 미리보기 — PC에서는 같은 이름으로 저장)') : '기본 16:9 목업 — PC에서 화면 캡처를 screen.png로 저장해 두세요.',
+      background: { type: 'blur', darken: true, blurSigma: 32, palette: '#0b1020 → #111827' },
+      slot: { aspect: '16:9', x: 60, y: 608, width: 960, height: 540, cornerRadius: 28 },
+      topLabel: { text: label, position: 'top-left', fontSize: 30 },
+      subtitle: { text: sub, position: 'bottom', color: '#ffffff', fontSize: 54, maxLines: 1 },
+      aiDisclosure: aiOn ? { show: true, text: 'AI 생성/보조 활용 표기' } : { show: false, text: '' },
+      durationSec: 8,
+      output: 'screen-shorts.mp4',
+      cost: '0원 (로컬 PC) · Python + FFmpeg',
+      eta: '10~20초',
+      ffmpegCommand: cmd
+    };
+    return { spec: JSON.stringify(obj, null, 2) + '\n', cmd: cmd, obj: obj };
+  }
+
+  /* ── ③ 레퍼런스 포맷 → CapCut 초안 3파일 ── */
+  function capcutTitle() {
+    return (videoState.capcut.title || '').trim() || '내 쇼츠 9:16 초안';
+  }
+  function capcutTimeline() {
+    var t = 0;
+    return videoState.capcut.scenes.map(function (s, i) {
+      var d = Math.max(1, parseInt(s.sec, 10) || 3);
+      var item = {
+        id: 'scene-' + (i + 1),
+        order: i + 1,
+        type: s.type || '사진',
+        durationSec: d,
+        startSec: t,
+        endSec: t + d,
+        screenText: s.screen || '',
+        subtitle: s.subtitle || '',
+        material: s.material || '',
+        transition: (i === videoState.capcut.scenes.length - 1) ? 'fade-out' : 'cut'
+      };
+      t += d;
+      return item;
+    });
+  }
+  function buildDraftContent() {
+    var scenes = capcutTimeline();
+    var total = scenes.length ? scenes[scenes.length - 1].endSec : 0;
+    var obj = {
+      format: 'capcut-draft-spec',
+      version: '1.0',
+      app: '콘텐츠 스튜디오 v2.0 · PiP · CapCut',
+      exportedAt: new Date().toISOString(),
+      title: capcutTitle(),
+      canvas: { width: 1080, height: 1920, ratio: '9:16', fps: 30 },
+      timeline: { unit: 'second', totalDurationSec: total, sceneCount: scenes.length, scenes: scenes },
+      subtitleTrack: scenes.map(function (m, i) {
+        return { index: i + 1, startSec: m.startSec, endSec: m.endSec, text: m.subtitle, style: { position: 'bottom', color: '#ffffff', fontSize: 54, maxLines: 1, align: 'center' } };
+      }),
+      audio: { source: '내 목소리 녹음 (쇼츠 · 3문장 녹음)', track: 1, note: '타인 영상 음원 사용 금지' },
+      aiDisclosure: { enabled: true, text: 'AI 생성/보조 활용 표기', position: 'bottom-left' },
+      sourcePolicy: '타인 영상 무단 다운로드·재사용 절대 금지 — 레퍼런스 영상은 구조·후크·자막 리듬만 참고, 영상 파일·화면·음원은 내려받거나 재사용하지 않음',
+      capcutImportHint: 'CapCut에서 9:16(1080×1920) 프로젝트를 열고, 씬 순서·길이·화면 문구·자막을 그대로 옮겨 붙이세요.'
+    };
+    return JSON.stringify(obj, null, 2) + '\n';
+  }
+  function buildCapcutBrief() {
+    var scenes = capcutTimeline();
+    var total = scenes.length ? scenes[scenes.length - 1].endSec : 0;
+    var memo = (videoState.capcut.refMemo || '').trim();
+    var obj = {
+      format: 'capcut-production-brief',
+      version: '1.0',
+      app: '콘텐츠 스튜디오 v2.0 · PiP · CapCut',
+      createdAt: new Date().toISOString(),
+      title: capcutTitle(),
+      canvas: { width: 1080, height: 1920, ratio: '9:16', fps: 30 },
+      referenceMemo: memo || '레퍼런스 메모 미입력 — 구조·후크·자막 리듬만 메모로 참고하세요.',
+      subtitleRhythm: '씬당 자막 1줄 · 평균 ' + (scenes.length ? (total / scenes.length).toFixed(1) : '0.0') + '초마다 교체',
+      structure: scenes.map(function (m) {
+        return { order: m.order, type: m.type, durationSec: m.durationSec, startSec: m.startSec, endSec: m.endSec, screenText: m.screenText, subtitle: m.subtitle, material: m.material };
+      }),
+      totals: { sceneCount: scenes.length, totalDurationSec: total },
+      sourcePolicy: ['타인 영상 무단 다운로드·재사용 절대 금지', '레퍼런스는 구조·후크·자막 리듬만 메모로 참고', '화면·사진·도표·음성은 내 소재만 사용'],
+      aiDisclosure: true,
+      nextSteps: ['씬마다 내 사진·도표·이야기 소재를 재료 칸(material)대로 채우기', 'CapCut에서 9:16(1080×1920) 새 프로젝트 열기', '씬 순서·길이 그대로 타임라인에 배치', '자막은 씬별 subtitle을 그대로 붙여넣기', '내 목소리 녹음(쇼츠 · 3문장 녹음)을 오디오 트랙에 배치']
+    };
+    return JSON.stringify(obj, null, 2) + '\n';
+  }
+  function capcutSceneSource(m, i) {
+    if (m.type === '도표') return 'my-diagram-' + (i + 1) + '.png';
+    if (m.type === '이야기') return 'my-story-' + (i + 1) + '.jpg';
+    if (m.type === '엔딩') return 'my-ending-' + (i + 1) + '.png';
+    return 'my-photo-' + (i + 1) + '.jpg';
+  }
+  function buildFfmpegJob() {
+    var scenes = capcutTimeline();
+    var total = scenes.length ? scenes[scenes.length - 1].endSec : 0;
+    var obj = {
+      job: 'capcut-draft-ffmpeg',
+      version: '1.0',
+      createdAt: new Date().toISOString(),
+      title: capcutTitle(),
+      output: 'my-shorts-9x16.mp4',
+      canvas: { width: 1080, height: 1920, ratio: '9:16', fps: 30 },
+      totalDurationSec: total,
+      scenes: scenes.map(function (m, i) {
+        return {
+          id: m.id, order: m.order, type: m.type, durationSec: m.durationSec, startSec: m.startSec, endSec: m.endSec,
+          source: capcutSceneSource(m, i), screenText: m.screenText, subtitle: m.subtitle, material: m.material,
+          filter: 'scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black'
+        };
+      }),
+      subtitleStyle: { position: 'bottom', color: '#ffffff', fontSize: 54, box: true, boxColor: 'black@0.55' },
+      audio: { file: 'my-voice.webm', volume: 1.0 },
+      aiDisclosure: { show: true, text: 'AI 생성/보조 활용 표기' },
+      cost: '0원 (로컬 PC) · Python + FFmpeg',
+      eta: '10~20초',
+      command: 'ffmpeg -y -f concat -safe 0 -i scenes.txt -i my-voice.webm -filter_complex "[0:v]subtitles=subs.srt[v]" -map "[v]" -map 1:a -c:v libx264 -pix_fmt yuv420p -r 30 -shortest my-shorts-9x16.mp4'
+    };
+    return JSON.stringify(obj, null, 2) + '\n';
+  }
+
+  /* ── 폼 · 탭 · 씬 · 출력 렌더 ── */
+  function renderPipPhotoMeta() {
+    var el = byId('vidPipPhotoMeta');
+    if (el) {
+      var nm = (videoState.pip.photoName || '').trim();
+      if (videoPipPhoto) el.textContent = '내 사진 반영됨: ' + nm + ' · 원형 크롭은 이 브라우저 메모리에서만 그립니다.';
+      else if (nm) el.textContent = '저장된 파일명: ' + nm + ' · 이미지 자체는 저장하지 않아 새로고침 후에는 다시 올려야 원형 크롭에 보입니다.';
+      else el.textContent = '사진은 이 브라우저 메모리에서만 미리보기로 쓰고, 저장소에는 파일명만 남깁니다.';
+    }
+    var clr = byId('vidPipPhotoClear');
+    if (clr) clr.hidden = !(videoPipPhoto || (videoState.pip.photoName || '').trim());
+  }
+  function renderPipPreviewMeta() {
+    var el = byId('vidPipPreviewMeta');
+    if (el) el.textContent = '9:16 · 540×960 미리보기 · ' + (videoState.pip.mode === 'api' ? 'API 립싱크(선택)' : '0원 모드') + ' · AI 표기 ' + (videoState.pip.aiDisclosure !== false ? 'ON' : 'OFF');
+  }
+  function renderPipForm() {
+    var p = videoState.pip;
+    var el;
+    el = byId('vidPipTitle'); if (el) el.value = p.title;
+    el = byId('vidPipSubKo'); if (el) el.value = p.subKo;
+    el = byId('vidPipSubEn'); if (el) el.value = p.subEn;
+    el = byId('vidPipTheme'); if (el) el.value = p.theme;
+    el = byId('vidPipName'); if (el) el.value = p.name;
+    el = byId('vidPipRole'); if (el) el.value = p.role;
+    el = byId('vidPipAI'); if (el) el.checked = p.aiDisclosure !== false;
+    var modes = byId('vidPipModes');
+    if (modes) {
+      Array.prototype.slice.call(modes.querySelectorAll('.vid-mode')).forEach(function (b) {
+        var on = b.getAttribute('data-vid-mode') === p.mode;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    var freeInfo = byId('vidPipFreeInfo'), apiInfo = byId('vidPipApiInfo');
+    if (freeInfo) freeInfo.hidden = (p.mode === 'api');
+    if (apiInfo) apiInfo.hidden = (p.mode !== 'api');
+    renderPipPhotoMeta();
+    renderPipPreviewMeta();
+  }
+  function renderScrImageMeta() {
+    var el = byId('vidScrImageMeta');
+    if (el) {
+      var nm = (videoState.screen.imageName || '').trim();
+      if (videoScreenImage) el.textContent = '화면 캡처 반영됨: ' + nm + ' · 16:9 슬롯에 크롭해 그립니다.';
+      else if (nm) el.textContent = '저장된 파일명: ' + nm + ' · 이미지 자체는 저장하지 않아 새로고침 후에는 다시 올려야 슬롯에 보입니다.';
+      else el.textContent = '올리지 않으면 깔끔한 기본 16:9 목업 카드가 그려집니다.';
+    }
+    var clr = byId('vidScrImageClear');
+    if (clr) clr.hidden = !(videoScreenImage || (videoState.screen.imageName || '').trim());
+  }
+  function renderScrPreviewMeta() {
+    var el = byId('vidScrPreviewMeta');
+    if (el) el.textContent = '9:16 · 540×960 미리보기 · ' + (videoState.screen.label || VIDEO_SCREEN_LABELS[0]) + ' · AI 표기 ' + (videoState.screen.aiDisclosure !== false ? 'ON' : 'OFF');
+  }
+  function renderScrForm() {
+    var s = videoState.screen;
+    var el;
+    el = byId('vidScrLabelSel'); if (el) el.value = s.label;
+    el = byId('vidScrSubtitle'); if (el) el.value = s.subtitle;
+    el = byId('vidScrAI'); if (el) el.checked = s.aiDisclosure !== false;
+    renderScrImageMeta();
+    renderScrPreviewMeta();
+  }
+  function renderCapcutForm() {
+    var el = byId('vidCapTitle'); if (el) el.value = videoState.capcut.title;
+    el = byId('vidRefMemo'); if (el) el.value = videoState.capcut.refMemo;
+  }
+  function renderVideoTabs() {
+    var tabs = byId('vidTabs');
+    if (tabs) {
+      Array.prototype.slice.call(tabs.querySelectorAll('[data-vid-tab]')).forEach(function (b) {
+        var on = b.getAttribute('data-vid-tab') === videoState.activeTab;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+    Array.prototype.slice.call(document.querySelectorAll('[data-vid-panel]')).forEach(function (p) {
+      p.hidden = p.getAttribute('data-vid-panel') !== videoState.activeTab;
+    });
+  }
+  function renderSceneStatus() {
+    var el = byId('vidSceneStatus');
+    if (!el) return;
+    var total = 0;
+    videoState.capcut.scenes.forEach(function (s) { total += Math.max(1, parseInt(s.sec, 10) || 3); });
+    var n = videoState.capcut.scenes.length;
+    var tail = (n >= VIDEO_SCENE_MAX) ? ' · 최대' : ((n <= VIDEO_SCENE_MIN) ? ' · 최소' : '');
+    el.textContent = n + '개 씬 · 총 ' + total + '초' + tail;
+  }
+  function updateSceneHeader(i) {
+    var box = byId('vidScenes');
+    var s = videoState.capcut.scenes[i];
+    if (!box || !s) return;
+    var head = box.querySelector('[data-scene-index="' + i + '"] .vid-scene__n');
+    if (head) head.textContent = '씬 ' + (i + 1) + ' · ' + s.type + ' · ' + s.sec + '초';
+    renderSceneStatus();
+  }
+  function renderScenes() {
+    var box = byId('vidScenes');
+    if (!box) return;
+    box.innerHTML = '';
+    var scenes = videoState.capcut.scenes;
+    scenes.forEach(function (s, i) {
+      var card = document.createElement('div');
+      card.className = 'vid-scene';
+      card.setAttribute('data-scene-index', String(i));
+      var top = document.createElement('div');
+      top.className = 'vid-scene__top';
+      var n = document.createElement('span');
+      n.className = 'vid-scene__n';
+      n.textContent = '씬 ' + (i + 1) + ' · ' + s.type + ' · ' + s.sec + '초';
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn btn--sm';
+      del.setAttribute('data-scene-act', 'del');
+      del.setAttribute('data-index', String(i));
+      del.setAttribute('aria-label', '씬 ' + (i + 1) + ' 삭제');
+      del.textContent = '✕ 삭제';
+      if (scenes.length <= VIDEO_SCENE_MIN) del.disabled = true;
+      top.appendChild(n);
+      top.appendChild(del);
+      card.appendChild(top);
+      var grid = document.createElement('div');
+      grid.className = 'vid-scene__grid';
+      function addField(labelText, inputEl, wide, id) {
+        var f = document.createElement('div');
+        f.className = 'field' + (wide ? ' field--wide' : '');
+        var lab = document.createElement('label');
+        lab.setAttribute('for', id);
+        lab.textContent = labelText;
+        f.appendChild(lab);
+        f.appendChild(inputEl);
+        grid.appendChild(f);
+      }
+      var sel = document.createElement('select');
+      sel.className = 'input';
+      sel.id = 'vidSceneType' + i;
+      sel.setAttribute('data-scene-field', 'type');
+      sel.setAttribute('data-index', String(i));
+      CAPCUT_TYPES.forEach(function (t) {
+        var o = document.createElement('option');
+        o.value = t;
+        o.textContent = t;
+        if (t === s.type) o.selected = true;
+        sel.appendChild(o);
+      });
+      var sec = document.createElement('input');
+      sec.className = 'input';
+      sec.type = 'number';
+      sec.min = '1';
+      sec.max = '15';
+      sec.step = '1';
+      sec.id = 'vidSceneSec' + i;
+      sec.value = String(s.sec);
+      sec.setAttribute('data-scene-field', 'sec');
+      sec.setAttribute('data-index', String(i));
+      var scr = document.createElement('input');
+      scr.className = 'input';
+      scr.type = 'text';
+      scr.maxLength = 80;
+      scr.autocomplete = 'off';
+      scr.id = 'vidSceneScreen' + i;
+      scr.value = s.screen || '';
+      scr.placeholder = '예: 표지 — 내 사진 한 장';
+      scr.setAttribute('data-scene-field', 'screen');
+      scr.setAttribute('data-index', String(i));
+      var sub = document.createElement('input');
+      sub.className = 'input';
+      sub.type = 'text';
+      sub.maxLength = 120;
+      sub.autocomplete = 'off';
+      sub.id = 'vidSceneSub' + i;
+      sub.value = s.subtitle || '';
+      sub.placeholder = '예: 안녕하세요, 오늘은 준비한 이야기…';
+      sub.setAttribute('data-scene-field', 'subtitle');
+      sub.setAttribute('data-index', String(i));
+      var mat = document.createElement('input');
+      mat.className = 'input';
+      mat.type = 'text';
+      mat.maxLength = 120;
+      mat.autocomplete = 'off';
+      mat.id = 'vidSceneMat' + i;
+      mat.value = s.material || '';
+      mat.placeholder = '예: 내 대표 사진 1장 (가게·작업물)';
+      mat.setAttribute('data-scene-field', 'material');
+      mat.setAttribute('data-index', String(i));
+      addField('유형', sel, false, 'vidSceneType' + i);
+      addField('길이(초)', sec, false, 'vidSceneSec' + i);
+      addField('화면 문구', scr, true, 'vidSceneScreen' + i);
+      addField('자막', sub, true, 'vidSceneSub' + i);
+      addField('내 소재 메모', mat, true, 'vidSceneMat' + i);
+      card.appendChild(grid);
+      box.appendChild(card);
+    });
+    var add = byId('vidSceneAdd');
+    if (add) add.disabled = scenes.length >= VIDEO_SCENE_MAX;
+    renderSceneStatus();
+  }
+  function capcutOutInfo(id) {
+    for (var i = 0; i < VIDEO_OUTS.length; i++) if (VIDEO_OUTS[i].id === id) return VIDEO_OUTS[i];
+    return VIDEO_OUTS[0];
+  }
+  function renderCapcutOutPreview() {
+    var id = videoState.capcut.activeOut || 'draft';
+    if (id !== 'draft' && id !== 'brief' && id !== 'job') id = 'draft';
+    var info = capcutOutInfo(id);
+    var text = videoCapOut[id] || '';
+    var tabs = byId('vidOutTabs');
+    if (tabs) {
+      Array.prototype.slice.call(tabs.querySelectorAll('[data-vid-out]')).forEach(function (b) {
+        var on = b.getAttribute('data-vid-out') === id;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+    var nm = byId('vidOutName'); if (nm) nm.textContent = info.file;
+    var meta = byId('vidOutMeta');
+    if (meta) {
+      var total = 0;
+      videoState.capcut.scenes.forEach(function (s) { total += Math.max(1, parseInt(s.sec, 10) || 3); });
+      meta.textContent = text.length + '자 · 씬 ' + videoState.capcut.scenes.length + '개 · 총 ' + total + '초';
+    }
+    var prev = byId('vidOutPreview'); if (prev) prev.textContent = text;
+    var st = byId('vidOutStatus'); if (st) st.textContent = '실시간 생성됨 · 자동 저장';
+  }
+  function rebuildVideoOutputs() {
+    var scr = buildScreenSpec();
+    videoScrOut.cmd = scr.cmd;
+    videoScrOut.spec = scr.spec;
+    var cmdEl = byId('vidScrCmd'); if (cmdEl) cmdEl.textContent = scr.cmd;
+    var specEl = byId('vidScrSpecPreview'); if (specEl) specEl.textContent = scr.spec;
+    var specMeta = byId('vidScrSpecMeta'); if (specMeta) specMeta.textContent = scr.spec.length + '자 · 실시간 생성';
+    videoCapOut.draft = buildDraftContent();
+    videoCapOut.brief = buildCapcutBrief();
+    videoCapOut.job = buildFfmpegJob();
+    renderCapcutOutPreview();
+  }
+  function videoChanged() {
+    saveVideo();
+    renderPipPreviewMeta();
+    renderScrPreviewMeta();
+    drawPipCanvas();
+    drawScrCanvas();
+    rebuildVideoOutputs();
+  }
+
+  /* ── 불러오기: 쇼츠 · 3문장 / 한마디 제너레이터 ── */
+  function ensureGenOuts() {
+    if (!hasOuts(currentOuts())) {
+      var lo = localOuts(genState);
+      applyOuts(lo);
+      genState.outs = lo;
+      saveGen();
+    }
+    return currentOuts();
+  }
+  function loadPipFromShorts() {
+    var lines = (shortsState.lines && shortsState.lines.length === 3) ? shortsState.lines : DEFAULT_LINES;
+    var l1 = (lines[0] || '').trim();
+    var l2 = (lines[1] || '').trim();
+    var l3 = (lines[2] || '').trim();
+    videoState.pip.title = l1.slice(0, 80);
+    videoState.pip.subKo = [l2, l3].filter(Boolean).join('\n').slice(0, 200);
+    var tEl = byId('vidPipTitle'); if (tEl) tEl.value = videoState.pip.title;
+    var kEl = byId('vidPipSubKo'); if (kEl) kEl.value = videoState.pip.subKo;
+    if (byId('vidPipStatus')) byId('vidPipStatus').textContent = '쇼츠 · 3문장 반영됨 · 자동 저장';
+    videoChanged();
+    var st = byId('vidPipLoadStatus');
+    if (st) st.textContent = '🎬 쇼츠 · 3문장 녹음에서 불러옴 — 1문장 → 타이틀, 2~3문장 → 한글 자막에 반영했습니다. 내 목소리 녹음 파일은 [쇼츠 · 3문장 녹음]에서 내려받으세요.';
+    toast('쇼츠 · 3문장을 원형 PiP 미리보기로 불러왔습니다');
+  }
+  function loadRefFromGen() {
+    var o = ensureGenOuts();
+    var biz = (genState.biz || '').trim() || '우리 가게';
+    var cardLines = parseCardLines(o.card);
+    var sLines = toThreeLines(o.shorts);
+    videoState.capcut.title = (biz + ' — ' + genState.sel.who + '께 드리는 ' + genState.sel.thing + ' 이야기').slice(0, 80);
+    videoState.capcut.refMemo = ('[후크] ' + o.say + '\n[구조] ① 고객 한마디 → ② 블로그 첫 문단 → ③ 카드뉴스 4컷 → ④ 쇼츠 3문장\n[자막 리듬] ' + o.shorts).slice(0, 800);
+    var sc = videoState.capcut.scenes;
+    var fills = [
+      { type: '사진', sec: 3, screen: cardLines[0] || ('표지 — ' + biz), material: biz + ' 대표 사진 1장' },
+      { type: '도표', sec: 4, screen: cardLines[1] || ('핵심 — ' + genState.sel.thing), material: genState.sel.thing + ' 보여주는 표·도표 캡처' },
+      { type: '엔딩', sec: 3, screen: cardLines[3] || '마무리 · 궁금한 점은 편하게', material: '마무리 사진 또는 로고' }
+    ];
+    for (var i = 0; i < 3 && i < sc.length; i++) {
+      sc[i].type = fills[i].type;
+      sc[i].sec = fills[i].sec;
+      sc[i].screen = (fills[i].screen || '').slice(0, 80);
+      sc[i].subtitle = (sLines[i] || '').slice(0, 120);
+      sc[i].material = (fills[i].material || '').slice(0, 120);
+    }
+    renderCapcutForm();
+    renderScenes();
+    videoChanged();
+    toast('한마디 제너레이터 초안을 레퍼런스 메모와 씬으로 불러왔습니다');
+  }
+  function loadRefFromShorts() {
+    var lines = (shortsState.lines && shortsState.lines.length === 3) ? shortsState.lines : DEFAULT_LINES;
+    var memo = '[후크] ' + (lines[0] || '') + '\n[본문] ' + (lines[1] || '') + '\n[마무리] ' + (lines[2] || '') + '\n[자막 리듬] 한 줄씩 3~4초에 교체';
+    videoState.capcut.refMemo = memo.slice(0, 800);
+    if (!(videoState.capcut.title || '').trim()) videoState.capcut.title = (lines[0] || '내 쇼츠 9:16 초안').slice(0, 80);
+    var sc = videoState.capcut.scenes;
+    var screens = ['표지 — 내 사진 한 장', '핵심 — 내 이야기·도표', '마무리 · 궁금한 점은 편하게'];
+    for (var i = 0; i < 3 && i < sc.length; i++) {
+      sc[i].subtitle = (lines[i] || '').slice(0, 120);
+      if (!(sc[i].screen || '').trim()) sc[i].screen = screens[i];
+    }
+    renderCapcutForm();
+    renderScenes();
+    videoChanged();
+    toast('쇼츠 · 3문장을 레퍼런스 메모와 씬 자막으로 불러왔습니다');
+  }
+
+  /* ── 이벤트 연결 ── */
+  var vidTabsEl = byId('vidTabs');
+  if (vidTabsEl) {
+    vidTabsEl.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-vid-tab]') : null;
+      if (!b) return;
+      var tab = b.getAttribute('data-vid-tab');
+      if (VIDEO_TABS.indexOf(tab) < 0) return;
+      videoState.activeTab = tab;
+      saveVideo();
+      renderVideoTabs();
+      drawPipCanvas();
+      drawScrCanvas();
+    });
+  }
+  var vidModesEl = byId('vidPipModes');
+  if (vidModesEl) {
+    vidModesEl.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.vid-mode') : null;
+      if (!b) return;
+      var m = b.getAttribute('data-vid-mode');
+      if (VIDEO_PIP_MODES.indexOf(m) < 0) return;
+      videoState.pip.mode = m;
+      renderPipForm();
+      videoChanged();
+      toast(m === 'api' ? 'API 립싱크 모드 안내 — 외부 호출·결제 없이 안내만 표시합니다' : '0원 내 사진/영상 모드로 돌아왔습니다');
+    });
+  }
+  [['vidPipTitle', 'title'], ['vidPipSubKo', 'subKo'], ['vidPipSubEn', 'subEn'], ['vidPipName', 'name'], ['vidPipRole', 'role']].forEach(function (pair) {
+    var el = byId(pair[0]);
+    if (!el) return;
+    el.addEventListener('input', function () {
+      videoState.pip[pair[1]] = el.value.slice(0, pair[1] === 'subKo' || pair[1] === 'subEn' ? 200 : 80);
+      var s = byId('vidPipStatus'); if (s) s.textContent = '입력 저장됨 · 실시간 미리보기';
+      videoChanged();
+    });
+  });
+  var vidPipThemeEl = byId('vidPipTheme');
+  if (vidPipThemeEl) {
+    vidPipThemeEl.addEventListener('change', function () {
+      videoState.pip.theme = VIDEO_PIP_THEMES.indexOf(vidPipThemeEl.value) >= 0 ? vidPipThemeEl.value : 'light';
+      videoChanged();
+    });
+  }
+  var vidPipAIEl = byId('vidPipAI');
+  if (vidPipAIEl) {
+    vidPipAIEl.addEventListener('change', function () {
+      videoState.pip.aiDisclosure = !!vidPipAIEl.checked;
+      videoChanged();
+    });
+  }
+  var vidPipPhotoEl = byId('vidPipPhoto');
+  if (vidPipPhotoEl) {
+    vidPipPhotoEl.addEventListener('change', function () {
+      var file = vidPipPhotoEl.files && vidPipPhotoEl.files[0];
+      if (!file) return;
+      if (!/^image\//.test(file.type || '')) { toast('이미지 파일만 올릴 수 있습니다'); vidPipPhotoEl.value = ''; return; }
+      videoState.pip.photoName = String(file.name || 'photo').slice(0, 120);
+      videoChanged();
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () { videoPipPhoto = img; renderPipPhotoMeta(); drawPipCanvas(); };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+      toast('내 사진을 원형 PiP에 반영합니다 (메모리 전용 · 저장소에는 파일명만)');
+    });
+  }
+  var vidPipPhotoClearEl = byId('vidPipPhotoClear');
+  if (vidPipPhotoClearEl) {
+    vidPipPhotoClearEl.addEventListener('click', function () {
+      videoPipPhoto = null;
+      videoState.pip.photoName = '';
+      if (vidPipPhotoEl) vidPipPhotoEl.value = '';
+      videoChanged();
+      renderPipPhotoMeta();
+      toast('내 사진을 뺐습니다 — 기본 아바타로 미리보기');
+    });
+  }
+  var vidPipLoadShortsEl = byId('vidPipLoadShorts');
+  if (vidPipLoadShortsEl) vidPipLoadShortsEl.addEventListener('click', loadPipFromShorts);
+  var vidPipDownloadEl = byId('vidPipDownload');
+  if (vidPipDownloadEl) vidPipDownloadEl.addEventListener('click', function () { downloadCanvasPng(byId('vidPipCanvas'), 'pip-shorts-preview.png'); });
+
+  var vidScrLabelEl = byId('vidScrLabelSel');
+  if (vidScrLabelEl) {
+    vidScrLabelEl.addEventListener('change', function () {
+      videoState.screen.label = VIDEO_SCREEN_LABELS.indexOf(vidScrLabelEl.value) >= 0 ? vidScrLabelEl.value : VIDEO_SCREEN_LABELS[0];
+      var s = byId('vidScrStatus'); if (s) s.textContent = '입력 저장됨 · 실시간 미리보기';
+      videoChanged();
+    });
+  }
+  var vidScrSubtitleEl = byId('vidScrSubtitle');
+  if (vidScrSubtitleEl) {
+    vidScrSubtitleEl.addEventListener('input', function () {
+      videoState.screen.subtitle = vidScrSubtitleEl.value.slice(0, 80);
+      var s = byId('vidScrStatus'); if (s) s.textContent = '입력 저장됨 · 실시간 미리보기';
+      videoChanged();
+    });
+  }
+  var vidScrAIEl = byId('vidScrAI');
+  if (vidScrAIEl) {
+    vidScrAIEl.addEventListener('change', function () {
+      videoState.screen.aiDisclosure = !!vidScrAIEl.checked;
+      videoChanged();
+    });
+  }
+  var vidScrImageEl = byId('vidScrImage');
+  if (vidScrImageEl) {
+    vidScrImageEl.addEventListener('change', function () {
+      var file = vidScrImageEl.files && vidScrImageEl.files[0];
+      if (!file) return;
+      if (!/^image\//.test(file.type || '')) { toast('이미지 파일만 올릴 수 있습니다'); vidScrImageEl.value = ''; return; }
+      videoState.screen.imageName = String(file.name || 'screen').slice(0, 120);
+      videoChanged();
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () { videoScreenImage = img; renderScrImageMeta(); drawScrCanvas(); };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+      toast('화면 캡처를 16:9 슬롯에 반영합니다 (메모리 전용 · 저장소에는 파일명만)');
+    });
+  }
+  var vidScrImageClearEl = byId('vidScrImageClear');
+  if (vidScrImageClearEl) {
+    vidScrImageClearEl.addEventListener('click', function () {
+      videoScreenImage = null;
+      videoState.screen.imageName = '';
+      if (vidScrImageEl) vidScrImageEl.value = '';
+      videoChanged();
+      renderScrImageMeta();
+      toast('화면 캡처를 뺐습니다 — 기본 16:9 목업으로 미리보기');
+    });
+  }
+  var vidScrDownloadEl = byId('vidScrDownload');
+  if (vidScrDownloadEl) vidScrDownloadEl.addEventListener('click', function () { downloadCanvasPng(byId('vidScrCanvas'), 'screen-shorts-preview.png'); });
+  var vidScrCmdCopyEl = byId('vidScrCmdCopy');
+  if (vidScrCmdCopyEl) {
+    vidScrCmdCopyEl.addEventListener('click', function () {
+      copyText(videoScrOut.cmd).then(function (ok) {
+        if (ok) { toast('FFmpeg 실행 명령어를 복사했습니다'); copyFeedback(vidScrCmdCopyEl, '복사됨 ✓'); }
+        else toast('복사하지 못했습니다. 명령어를 길게 눌러 직접 복사해 주세요');
+      });
+    });
+  }
+  var vidScrSpecCopyEl = byId('vidScrSpecCopy');
+  if (vidScrSpecCopyEl) {
+    vidScrSpecCopyEl.addEventListener('click', function () {
+      copyText(videoScrOut.spec).then(function (ok) {
+        if (ok) { toast('ffmpeg-screen-spec.json 복사됨 · 바로 붙여넣으세요'); copyFeedback(vidScrSpecCopyEl, '복사됨 ✓'); }
+        else toast('복사하지 못했습니다. 미리보기에서 길게 눌러 직접 복사해 주세요');
+      });
+    });
+  }
+  var vidScrSpecDownloadEl = byId('vidScrSpecDownload');
+  if (vidScrSpecDownloadEl) {
+    vidScrSpecDownloadEl.addEventListener('click', function () {
+      blobDownload('ffmpeg-screen-spec.json', new Blob([videoScrOut.spec], { type: 'application/json;charset=utf-8' }));
+      toast('ffmpeg-screen-spec.json 다운로드 시작');
+    });
+  }
+
+  var vidCapTitleEl = byId('vidCapTitle');
+  if (vidCapTitleEl) {
+    vidCapTitleEl.addEventListener('input', function () {
+      videoState.capcut.title = vidCapTitleEl.value.slice(0, 80);
+      videoChanged();
+    });
+  }
+  var vidRefMemoEl = byId('vidRefMemo');
+  if (vidRefMemoEl) {
+    vidRefMemoEl.addEventListener('input', function () {
+      videoState.capcut.refMemo = vidRefMemoEl.value.slice(0, 800);
+      videoChanged();
+    });
+  }
+  var vidRefLoadGenEl = byId('vidRefLoadGen');
+  if (vidRefLoadGenEl) vidRefLoadGenEl.addEventListener('click', loadRefFromGen);
+  var vidRefLoadShortsEl = byId('vidRefLoadShorts');
+  if (vidRefLoadShortsEl) vidRefLoadShortsEl.addEventListener('click', loadRefFromShorts);
+  var vidSceneAddEl = byId('vidSceneAdd');
+  if (vidSceneAddEl) {
+    vidSceneAddEl.addEventListener('click', function () {
+      var sc = videoState.capcut.scenes;
+      if (sc.length >= VIDEO_SCENE_MAX) { toast('씬은 최대 5개까지입니다'); return; }
+      sc.push({ type: CAPCUT_TYPES[sc.length % CAPCUT_TYPES.length], sec: 3, screen: '', subtitle: '', material: '' });
+      renderScenes();
+      videoChanged();
+      toast('씬을 추가했습니다 (' + sc.length + '개)');
+    });
+  }
+  var vidScenesEl = byId('vidScenes');
+  if (vidScenesEl) {
+    vidScenesEl.addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t || !t.getAttribute) return;
+      var f = t.getAttribute('data-scene-field');
+      var idx = parseInt(t.getAttribute('data-index'), 10);
+      if (!f || isNaN(idx) || !videoState.capcut.scenes[idx]) return;
+      if (f === 'type') return;
+      if (f === 'sec') {
+        var v = parseInt(t.value, 10);
+        if (!v || v < 1) return;
+        if (v > 15) v = 15;
+        videoState.capcut.scenes[idx].sec = v;
+      } else {
+        videoState.capcut.scenes[idx][f] = t.value;
+      }
+      videoChanged();
+      updateSceneHeader(idx);
+    });
+    vidScenesEl.addEventListener('change', function (e) {
+      var t = e.target;
+      if (!t || !t.getAttribute) return;
+      var f = t.getAttribute('data-scene-field');
+      var idx = parseInt(t.getAttribute('data-index'), 10);
+      if (!f || isNaN(idx) || !videoState.capcut.scenes[idx]) return;
+      if (f === 'type') {
+        videoState.capcut.scenes[idx].type = CAPCUT_TYPES.indexOf(t.value) >= 0 ? t.value : '사진';
+      } else if (f === 'sec') {
+        var v = parseInt(t.value, 10);
+        if (!v || v < 1) v = 3;
+        if (v > 15) v = 15;
+        videoState.capcut.scenes[idx].sec = v;
+        t.value = String(v);
+      }
+      videoChanged();
+      updateSceneHeader(idx);
+    });
+    vidScenesEl.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-scene-act="del"]') : null;
+      if (!b) return;
+      var idx = parseInt(b.getAttribute('data-index'), 10);
+      if (isNaN(idx)) return;
+      if (videoState.capcut.scenes.length <= VIDEO_SCENE_MIN) { toast('씬은 최소 3개를 유지합니다'); return; }
+      videoState.capcut.scenes.splice(idx, 1);
+      renderScenes();
+      videoChanged();
+      toast('씬을 삭제했습니다 (' + videoState.capcut.scenes.length + '개)');
+    });
+  }
+  var vidOutTabsEl = byId('vidOutTabs');
+  if (vidOutTabsEl) {
+    vidOutTabsEl.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-vid-out]') : null;
+      if (!b) return;
+      var id = b.getAttribute('data-vid-out');
+      if (id !== 'draft' && id !== 'brief' && id !== 'job') return;
+      videoState.capcut.activeOut = id;
+      saveVideo();
+      renderCapcutOutPreview();
+    });
+  }
+  var vidOutCopyEl = byId('vidOutCopy');
+  if (vidOutCopyEl) {
+    vidOutCopyEl.addEventListener('click', function () {
+      var id = videoState.capcut.activeOut || 'draft';
+      var text = videoCapOut[id] || '';
+      if (!text) { toast('복사할 내용이 없습니다'); return; }
+      copyText(text).then(function (ok) {
+        if (ok) { toast(capcutOutInfo(id).file + ' 복사됨 · 바로 붙여넣으세요'); copyFeedback(vidOutCopyEl, '복사됨 ✓'); }
+        else toast('복사하지 못했습니다. 미리보기에서 길게 눌러 직접 복사해 주세요');
+      });
+    });
+  }
+  var vidOutDownloadEl = byId('vidOutDownload');
+  if (vidOutDownloadEl) {
+    vidOutDownloadEl.addEventListener('click', function () {
+      var id = videoState.capcut.activeOut || 'draft';
+      var info = capcutOutInfo(id);
+      blobDownload(info.file, new Blob([videoCapOut[id] || ''], { type: info.mime + ';charset=utf-8' }));
+      toast(info.file + ' 다운로드 시작');
+    });
+  }
+  function initVideo() {
+    renderVideoTabs();
+    renderPipForm();
+    renderScrForm();
+    renderCapcutForm();
+    renderScenes();
+    rebuildVideoOutputs();
+    drawPipCanvas();
+    drawScrCanvas();
+  }
+
   /* ── 플로팅 맨 위로 버튼 ── */
   var toTop = byId('toTop');
   var topTick = false;
@@ -1994,14 +3297,16 @@
     var cardHas = cardState.slides.some(function (sl, i) { var t = (sl.text || '').trim(); return !!t && t !== DEFAULT_SLIDES[i]; });
     var shortsHas = !!shortsState.fromGen || shortsState.lines.some(function (l, i) { return (l || '') !== DEFAULT_LINES[i]; });
     var geoHas = geoHasContent();
+    var videoHas = videoHasContent();
     var draftNames = [];
     if (genHas) draftNames.push('한마디');
     if (blogHas) draftNames.push('블로그');
     if (cardHas) draftNames.push('카드뉴스');
     if (shortsHas) draftNames.push('쇼츠');
     if (geoHas) draftNames.push('GEO');
+    if (videoHas) draftNames.push('PiP · CapCut');
     var draftCount = byId('dashDraftCount');
-    if (draftCount) draftCount.textContent = draftNames.length + ' / 5';
+    if (draftCount) draftCount.textContent = draftNames.length + ' / 6';
     var draftSub = byId('dashDraftSub');
     if (draftSub) draftSub.textContent = draftNames.length ? ('저장됨: ' + draftNames.join(' · ')) : '아직 저장된 초안 없음';
 
@@ -2032,6 +3337,11 @@
       ? (((geoState.brand || '').trim() || '브랜드 미입력') + ' · ' + geoFormatShort(geoState.format) + ' · 링크 ' + geoLinkCount() + '개')
       : 'GEO 홈페이지에서 4개 파일 만들기';
 
+    var vidSt = byId('dashVideoStatus');
+    var vidSub = byId('dashVideoSub');
+    if (vidSt) vidSt.textContent = videoHas ? '저장됨' : '기본값';
+    if (vidSub) vidSub.textContent = videoSummary();
+
     var box = byId('dashRecent');
     if (!box) return;
     box.innerHTML = '';
@@ -2040,7 +3350,8 @@
       { k: '📝 블로그', p: blogHas ? ((blogState.title || '').trim() || (blogState.body || '').trim().slice(0, 48)) : '아직 비어 있음', s: blogHas ? '저장됨' : '비어 있음', live: blogHas, view: 'blog' },
       { k: '🃏 카드뉴스', p: (cardState.slides[0].text || '').trim() || '아직 비어 있음', s: cardHas ? '저장됨' : '기본 슬라이드', live: cardHas, view: 'card' },
       { k: '🎬 쇼츠 3문장', p: (shortsState.lines[0] || '').trim() || '기본 3문장', s: shortsHas ? '이어받음' : '기본 3문장', live: shortsHas, view: 'shorts' },
-      { k: '🌐 GEO 홈페이지', p: geoHas ? (((geoState.brand || '').trim() || '브랜드 미입력') + ' · ' + geoFormatShort(geoState.format) + ' · 링크 ' + geoLinkCount() + '개') : '아직 비어 있음', s: geoHas ? '저장됨' : '비어 있음', live: geoHas, view: 'geo' }
+      { k: '🌐 GEO 홈페이지', p: geoHas ? (((geoState.brand || '').trim() || '브랜드 미입력') + ' · ' + geoFormatShort(geoState.format) + ' · 링크 ' + geoLinkCount() + '개') : '아직 비어 있음', s: geoHas ? '저장됨' : '비어 있음', live: geoHas, view: 'geo' },
+      { k: '🎥 PiP · CapCut', p: videoSummary(), s: videoHas ? '저장됨' : '기본값', live: videoHas, view: 'video' }
     ];
     rows.forEach(function (r) {
       var row = document.createElement('div');
@@ -2094,5 +3405,6 @@
   renderAccounts();
   renderBlogAccount();
   initGeo();
+  initVideo();
   showView('home', { scrollTop: false });
 })();
