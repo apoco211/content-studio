@@ -52,7 +52,8 @@
     "카드뉴스: 표지·핵심·포인트·CTA 슬라이드 편집, 실시간 4:5 미리보기, 전체 복사, localStorage 저장",
     "쇼츠 · 3문장 녹음: MediaRecorder 실제 녹음, 미리듣기, 파일 다운로드",
     "멀티 계정 · 설정: 계정 프리셋 추가·수정·삭제·선택, Gemini API 키 설정",
-    "GEO 홈페이지 (2단계 예정), PiP · CapCut (3단계 예정)"
+    "GEO 홈페이지: 가게 정보·링크 입력으로 index.html(JSON-LD 4종·모바일 반응형) · llms.txt · robots.txt · sitemap.xml 4개 파일 실시간 생성·복사·다운로드",
+    "PiP · CapCut (3단계 예정)"
   ],
   "offers": {
     "@type": "Offer",
@@ -91,17 +92,21 @@
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+html{
+  font-family:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Nanum Gothic",sans-serif;
+  scroll-behavior:smooth;-webkit-text-size-adjust:100%;
+}
 body{
-  font-family:'Pretendard','Pretendard Variable',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;
+  font-family:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Nanum Gothic",sans-serif;
   background:var(--bg);color:var(--ink);line-height:1.6;letter-spacing:-.01em;
   word-break:keep-all;overflow-wrap:anywhere;min-height:100vh;font-size:15px;
 }
 a{color:inherit;text-decoration:none}
 ul,ol{list-style:none}
 img,svg{max-width:100%}
-button{font-family:inherit}
-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;background:#eef2f8;border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:#111827}
+button,input,textarea,select{font-family:inherit}
+pre,code,.geo-preview{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono CJK KR","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",monospace}
+code{font-size:12px;background:#eef2f8;border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:#111827}
 
 /* ── shell · sidebar ── */
 .sidebar{
@@ -169,7 +174,8 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 
 /* ── dashboard ── */
 .dash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-@media (min-width:900px){.dash-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}}
+@media (min-width:700px){.dash-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1150px){.dash-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:4px;min-width:0;box-shadow:var(--shadow)}
 .stat__k{font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:-.01em;display:flex;align-items:center;gap:5px}
 .stat__v{font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--ink);line-height:1.25;overflow-wrap:anywhere}
@@ -183,7 +189,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .quick-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px}
 @media (min-width:560px){.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:900px){.quick-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}}
-@media (min-width:1180px){.quick-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (min-width:1360px){.quick-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .quick-btn{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;font-size:13px;font-weight:800;color:var(--ink);cursor:pointer;text-align:left;min-width:0;line-height:1.3;letter-spacing:-.01em;transition:.14s}
 .quick-btn:hover{border-color:#93c5fd;background:#f8fbff;color:var(--accent-ink)}
 .quick-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -305,6 +311,35 @@ details.byok[open]{padding-bottom:12px}
 .rec__fileinfo{font-size:11.5px;color:var(--muted);font-weight:700;line-height:1.5;word-break:break-all}
 .rec__note{margin-top:10px;font-size:11.5px;color:var(--muted);line-height:1.55}
 
+/* ── geo homepage generator ── */
+.geo-form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:10px}
+@media (min-width:720px){.geo-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.geo-form .field--wide,.geo-link__grid .field--wide{grid-column:1/-1}
+.geo-fmts{display:flex;flex-wrap:wrap;gap:6px}
+.geo-faq-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
+@media (min-width:720px){.geo-faq-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.geo-links{display:flex;flex-direction:column;gap:8px;margin-top:10px;min-width:0}
+.geo-links__empty{margin:0;padding:10px 12px;border:1px dashed var(--line2);border-radius:12px;background:#fafafa}
+.geo-link{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.geo-link__top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+.geo-link__n{font-size:11.5px;font-weight:800;color:var(--accent-ink)}
+.geo-link__acts{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+.geo-link__grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px}
+@media (min-width:720px){.geo-link__grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
+.geo-check{display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:13px;font-weight:800;line-height:1.5;min-width:0}
+.geo-check input{margin-top:3px;flex:0 0 auto;width:16px;height:16px}
+.geo-check .hint{font-weight:600}
+.geo-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.geo-tab{border:1.5px solid var(--line);background:#fff;color:#4b5563;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;min-height:36px;letter-spacing:-.01em;transition:.14s;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono CJK KR","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",monospace}
+.geo-tab:hover{border-color:#93c5fd;color:var(--accent-ink)}
+.geo-tab.is-on{background:var(--accent-soft);border-color:#60a5fa;color:var(--accent-ink)}
+.geo-tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.geo-outhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;min-width:0}
+.geo-outname{font-size:12.5px;font-weight:800;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono CJK KR","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",monospace}
+.geo-outacts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.geo-preview{margin-top:8px;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;line-height:1.6;color:#111827;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;max-height:520px;overflow:auto;min-width:0;tab-size:2}
+.geo-preview code{background:none;border:0;padding:0;color:inherit;font-family:inherit;font-size:inherit;white-space:inherit}
+
 /* ── footer ── */
 .foot{padding:0 14px 28px;font-size:11.5px;color:var(--muted)}
 @media (min-width:640px){.foot{padding:0 22px 32px}}
@@ -356,9 +391,9 @@ details.byok[open]{padding-bottom:12px}
     <button type="button" class="side-link" data-view="card"><span class="side-link__ico" aria-hidden="true">🃏</span><span class="side-link__txt">카드뉴스</span></button>
     <button type="button" class="side-link" data-view="shorts"><span class="side-link__ico" aria-hidden="true">🎬</span><span class="side-link__txt">쇼츠 · 3문장 녹음</span></button>
     <button type="button" class="side-link" data-view="settings"><span class="side-link__ico" aria-hidden="true">⚙️</span><span class="side-link__txt">멀티 계정 · 설정</span></button>
+    <button type="button" class="side-link" data-view="geo"><span class="side-link__ico" aria-hidden="true">🌐</span><span class="side-link__txt">GEO 홈페이지</span></button>
 
     <div class="side-label">예정</div>
-    <button type="button" class="side-link side-link--soon" disabled aria-disabled="true"><span class="side-link__ico" aria-hidden="true">🌐</span><span class="side-link__txt">GEO 홈페이지</span><span class="badge badge--plan">2단계 예정</span></button>
     <button type="button" class="side-link side-link--soon" disabled aria-disabled="true"><span class="side-link__ico" aria-hidden="true">🎥</span><span class="side-link__txt">PiP · CapCut</span><span class="badge badge--plan">3단계 예정</span></button>
   </nav>
 
@@ -396,7 +431,7 @@ details.byok[open]{padding-bottom:12px}
         </div>
         <div class="stat">
           <span class="stat__k">📄 임시저장 초안 수</span>
-          <strong class="stat__v" id="dashDraftCount">0 / 4</strong>
+          <strong class="stat__v" id="dashDraftCount">0 / 5</strong>
           <span class="stat__s" id="dashDraftSub"></span>
         </div>
         <div class="stat">
@@ -409,6 +444,11 @@ details.byok[open]{padding-bottom:12px}
           <strong class="stat__v" id="dashKeyStatus">내장 템플릿 (0원)</strong>
           <span class="stat__s" id="dashKeySub"></span>
         </div>
+        <div class="stat">
+          <span class="stat__k">🌐 GEO 홈페이지</span>
+          <strong class="stat__v" id="dashGeoStatus">비어 있음</strong>
+          <span class="stat__s" id="dashGeoSub">GEO 홈페이지에서 4개 파일 만들기</span>
+        </div>
       </div>
 
       <div class="dash-section">
@@ -420,6 +460,7 @@ details.byok[open]{padding-bottom:12px}
             <button type="button" class="quick-btn" data-view="card"><span class="quick-btn__ico" aria-hidden="true">🃏</span><span class="quick-btn__t">카드뉴스 편집</span></button>
             <button type="button" class="quick-btn" data-view="shorts"><span class="quick-btn__ico" aria-hidden="true">🎬</span><span class="quick-btn__t">3문장 녹음</span></button>
             <button type="button" class="quick-btn" data-view="settings"><span class="quick-btn__ico" aria-hidden="true">⚙️</span><span class="quick-btn__t">계정 · 설정</span></button>
+            <button type="button" class="quick-btn" data-view="geo"><span class="quick-btn__ico" aria-hidden="true">🌐</span><span class="quick-btn__t">GEO 홈페이지</span></button>
           </div>
         </div>
       </div>
@@ -700,6 +741,104 @@ details.byok[open]{padding-bottom:12px}
             <button type="button" class="btn btn--sm" id="setKeyClear">키 지우기</button>
           </div>
           <p class="hint" id="setKeyStatus" role="status" aria-live="polite" style="margin-top:7px">저장된 키 없음 · 내장 템플릿(0원)으로 동작합니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ 7. GEO 홈페이지 ══════════ -->
+    <section class="view" id="view-geo" data-panel="geo" aria-labelledby="geo-title" hidden>
+      <div class="view-head">
+        <h1 id="geo-title">🌐 GEO 홈페이지</h1>
+        <p>가게 정보와 링크만 넣으면 AI 검색이 인용하기 좋은 홈페이지 4개 파일(index.html · llms.txt · robots.txt · sitemap.xml)이 이 브라우저에서 바로 만들어집니다. 0원 · 외부 전송 없음 · 입력은 localStorage에만 저장됩니다.</p>
+      </div>
+
+      <div class="work" id="geoWork" aria-label="GEO 홈페이지 생성기">
+        <div class="work-card">
+          <div class="work-row" style="justify-content:space-between">
+            <strong style="font-size:13.5px">1단계 · 가게 기본 정보</strong>
+            <button type="button" class="btn btn--soft btn--sm" id="geoDraftLoad">✨ 한마디 제너레이터 초안 불러오기</button>
+          </div>
+          <div class="geo-form">
+            <div class="field"><label for="geoBrand">가게 · 브랜드명</label><input class="input" id="geoBrand" type="text" maxlength="60" placeholder="예: 행복 베이커리" autocomplete="off"></div>
+            <div class="field"><label for="geoCategory">업종 · 지역</label><input class="input" id="geoCategory" type="text" maxlength="60" placeholder="예: 동네 빵집 · 서울 마포구" autocomplete="off"></div>
+            <div class="field field--wide"><label for="geoTagline">한 줄 소개</label><input class="input" id="geoTagline" type="text" maxlength="120" placeholder="예: 매일 아침 직접 구운 빵을 파는 동네 빵집" autocomplete="off"></div>
+            <div class="field"><label for="geoBaseUrl">기준 URL (sitemap.xml · JSON-LD · llms.txt · robots.txt 연동)</label><input class="input" id="geoBaseUrl" type="url" maxlength="200" placeholder="https://example.com/" autocomplete="off" spellcheck="false"></div>
+            <div class="field"><label for="geoContactUrl">대표 링크 · 카카오 채널 (상담 유도)</label><input class="input" id="geoContactUrl" type="url" maxlength="200" placeholder="https://open.kakao.com/o/... 또는 상담 페이지 URL" autocomplete="off" spellcheck="false"></div>
+            <div class="field"><label for="geoAuthor">작성자 소개</label><input class="input" id="geoAuthor" type="text" maxlength="120" placeholder="예: 15년째 빵을 굽는 김행복 · 상담은 카카오 채널로" autocomplete="off"></div>
+            <div class="field"><label for="geoDate">기준 날짜</label><input class="input" id="geoDate" type="date"></div>
+          </div>
+        </div>
+
+        <div class="work-card">
+          <strong style="font-size:13.5px">2단계 · AI 검색 인용 3층 공식 <span class="badge badge--soft">HubSpot 2026-12-21</span></strong>
+          <p class="hint" style="margin-top:4px">① 의도 맞춤 제목 → ② TL;DR 직답 → ③ 수치·근거 → FAQ 3쌍. 포맷을 고르면 의도에 맞는 제목을 자동으로 추천합니다.</p>
+          <div class="field" style="margin-top:10px">
+            <label id="geoFmtLabel">포맷 선택</label>
+            <div class="geo-fmts" id="geoFmts" role="group" aria-labelledby="geoFmtLabel">
+              <button type="button" class="chip geo-fmt is-on" data-fmt="compare" aria-pressed="true">비교 글 (A vs B · ChatGPT 인용률 95%)</button>
+              <button type="button" class="chip geo-fmt" data-fmt="guide" aria-pressed="false">가이드 (하는 법)</button>
+              <button type="button" class="chip geo-fmt" data-fmt="list" aria-pressed="false">리스트 (추천)</button>
+              <button type="button" class="chip geo-fmt" data-fmt="concept" aria-pressed="false">개념 (X란?)</button>
+            </div>
+          </div>
+          <div class="field" style="margin-top:10px">
+            <label for="geoTitle">의도 맞춤 제목</label>
+            <div class="work-row" style="gap:8px">
+              <input class="input" id="geoTitle" type="text" maxlength="140" placeholder="포맷을 고르면 의도에 맞는 제목을 추천합니다" autocomplete="off" style="flex:1 1 240px">
+              <button type="button" class="btn btn--sm" id="geoTitleSuggest">제목 추천 받기</button>
+            </div>
+          </div>
+          <div class="field" style="margin-top:10px">
+            <label for="geoTldr">TL;DR 직답 블록</label>
+            <textarea class="textarea" id="geoTldr" rows="3" maxlength="500" placeholder="질문에 한 문단으로 먼저 답합니다. 예: 행복 베이커리는 매일 아침 6시에 직접 구운 빵을 마포구 매장에서 판매합니다."></textarea>
+          </div>
+          <div class="field" style="margin-top:10px">
+            <label for="geoEvidence">수치 · 근거 요약 (한 줄에 하나씩)</label>
+            <textarea class="textarea" id="geoEvidence" rows="3" maxlength="800" placeholder="예: 상담 응답 평균 1영업일&#10;예: 2026년 12월 기준 매일 오전 6시 굽기 시작"></textarea>
+          </div>
+          <div class="geo-faq-grid">
+            <div class="field"><label for="geoFaq1Q">FAQ 1 · 질문</label><input class="input" id="geoFaq1Q" type="text" maxlength="120" placeholder="예: 행복 베이커리는 무엇을 하나요?" autocomplete="off"></div>
+            <div class="field"><label for="geoFaq1A">FAQ 1 · 답</label><textarea class="textarea" id="geoFaq1A" rows="2" maxlength="400" placeholder="한두 문장으로 답합니다."></textarea></div>
+            <div class="field"><label for="geoFaq2Q">FAQ 2 · 질문</label><input class="input" id="geoFaq2Q" type="text" maxlength="120" autocomplete="off"></div>
+            <div class="field"><label for="geoFaq2A">FAQ 2 · 답</label><textarea class="textarea" id="geoFaq2A" rows="2" maxlength="400"></textarea></div>
+            <div class="field"><label for="geoFaq3Q">FAQ 3 · 질문</label><input class="input" id="geoFaq3Q" type="text" maxlength="120" autocomplete="off"></div>
+            <div class="field"><label for="geoFaq3A">FAQ 3 · 답</label><textarea class="textarea" id="geoFaq3A" rows="2" maxlength="400"></textarea></div>
+          </div>
+        </div>
+
+        <div class="work-card">
+          <strong style="font-size:13.5px">3단계 · 구독자 0명 ‘링크트리형 추천 허브’</strong>
+          <p class="hint" style="margin-top:4px">추천 · 제휴 · 상담 링크를 카드로 모읍니다. 위/아래로 순서를 바꾸고, 대가성 링크에는 표시를 남기세요.</p>
+          <div class="geo-links" id="geoLinks" aria-live="polite"></div>
+          <div class="work-row" style="margin-top:10px">
+            <button type="button" class="btn btn--soft btn--sm" id="geoLinkAdd">+ 링크 추가</button>
+          </div>
+          <label class="geo-check" style="margin-top:12px">
+            <input type="checkbox" id="geoDisclosure" checked>
+            <span>공정위·대가성 문구 본문 맨 위 / 허브 상단 자동 삽입 <span class="hint">(네이버 브랜드커넥트·쇼핑커넥트 규칙 · 기본 ON)</span></span>
+          </label>
+        </div>
+
+        <div class="work-card">
+          <div class="work-row" style="justify-content:space-between">
+            <strong style="font-size:13.5px">4단계 · 생성 파일 4개 (실시간)</strong>
+            <span class="status" id="geoStatus" role="status" aria-live="polite">입력하면 바로 갱신됩니다</span>
+          </div>
+          <div class="geo-tabs" id="geoOutTabs" role="tablist" aria-label="생성 파일 미리보기">
+            <button type="button" class="geo-tab is-on" role="tab" aria-selected="true" data-geo-tab="index">index.html</button>
+            <button type="button" class="geo-tab" role="tab" aria-selected="false" data-geo-tab="llms">llms.txt</button>
+            <button type="button" class="geo-tab" role="tab" aria-selected="false" data-geo-tab="robots">robots.txt</button>
+            <button type="button" class="geo-tab" role="tab" aria-selected="false" data-geo-tab="sitemap">sitemap.xml</button>
+          </div>
+          <div class="geo-outhead">
+            <span class="geo-outname" id="geoOutName">index.html</span>
+            <span class="hint" id="geoOutMeta"></span>
+            <span class="geo-outacts">
+              <button type="button" class="btn btn--sm" id="geoCopy">복사</button>
+              <button type="button" class="btn btn--sm btn--main" id="geoDownload">다운로드</button>
+            </span>
+          </div>
+          <pre class="geo-preview" id="geoPreview" aria-live="polite" tabindex="0"><code id="geoPreviewCode"></code></pre>
         </div>
       </div>
     </section>
