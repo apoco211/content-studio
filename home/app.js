@@ -1,5 +1,5 @@
 /* 콘텐츠 스튜디오 v2.0 작업실 (순수 웹앱 셸)
-   오늘 작업실 · 한마디 제너레이터 · 블로그/카드뉴스 초안 편집 · 따라 읽는 3문장 녹음(MediaRecorder) · 멀티 계정·설정
+   오늘 작업실 · 한마디 제너레이터 · 블로그/카드뉴스 초안 편집 · 따라 읽는 3문장 녹음(MediaRecorder) · 멀티 계정·설정 · GEO 홈페이지 생성기(index.html · llms.txt · robots.txt · sitemap.xml)
    외부 CDN 의존성 없음. 모든 상태는 이 브라우저 localStorage 에만 저장됩니다. */
 (function () {
   'use strict';
@@ -11,7 +11,8 @@
     card: 'cs_v2_card_v1',
     shorts: 'cs_v2_shorts_v1',
     accounts: 'cs_v2_accounts_v1',
-    recMeta: 'cs_v2_recmeta_v1'
+    recMeta: 'cs_v2_recmeta_v1',
+    geo: 'cs_v2_geo_v1'
   };
   var GEMINI_MODEL = 'gemini-2.5-flash';
   var GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/';
@@ -101,7 +102,8 @@
     blog: { label: '📝 블로그', doc: '블로그' },
     card: { label: '🃏 카드뉴스', doc: '카드뉴스' },
     shorts: { label: '🎬 쇼츠 · 3문장 녹음', doc: '쇼츠 · 3문장 녹음' },
-    settings: { label: '⚙️ 멀티 계정 · 설정', doc: '멀티 계정 · 설정' }
+    settings: { label: '⚙️ 멀티 계정 · 설정', doc: '멀티 계정 · 설정' },
+    geo: { label: '🌐 GEO 홈페이지', doc: 'GEO 홈페이지' }
   };
   var sideLinks = Array.prototype.slice.call(document.querySelectorAll('.side-link[data-view]'));
   var panels = Array.prototype.slice.call(document.querySelectorAll('.view[data-panel]'));
@@ -145,6 +147,7 @@
     closeDrawer();
     if (name === 'home') renderDashboard();
     if (name === 'blog') renderBlogAccount();
+    if (name === 'geo') renderGeoPreview();
     if (!opts || opts.scrollTop !== false) {
       window.scrollTo(0, 0);
     }
@@ -1117,6 +1120,840 @@
   }
   if (accCancel) accCancel.addEventListener('click', function () { setAccMsg(''); resetAccForm(); });
 
+  /* ── GEO 홈페이지 생성기 (index.html · llms.txt · robots.txt · sitemap.xml) ── */
+  var GEO_FONTS = '"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Nanum Gothic",sans-serif';
+  var GEO_DISCLOSURE_TOP = '공정위 고지 · 이 글에는 제휴·광고·대가성 링크가 포함될 수 있으며, 링크를 통한 상담·구매 시 소정의 수수료를 받을 수 있습니다. (공정거래위원회 추천·보증 등에 관한 표시·광고 심사지침)';
+  var GEO_DISCLOSURE_HUB = '공정위·대가성 고지 · 아래 추천 링크 일부는 제휴·대가성 링크로, 링크를 통해 상담·구매하시면 수수료를 받을 수 있습니다.';
+  var GEO_FORMATS = [
+    { id: 'compare', label: '비교 글 (A vs B · ChatGPT 인용률 95%)', short: '비교 글' },
+    { id: 'guide', label: '가이드 (하는 법)', short: '가이드' },
+    { id: 'list', label: '리스트 (추천)', short: '리스트' },
+    { id: 'concept', label: '개념 (X란?)', short: '개념' }
+  ];
+  var GEO_FILES = [
+    { id: 'index', file: 'index.html', mime: 'text/html' },
+    { id: 'llms', file: 'llms.txt', mime: 'text/plain' },
+    { id: 'robots', file: 'robots.txt', mime: 'text/plain' },
+    { id: 'sitemap', file: 'sitemap.xml', mime: 'application/xml' }
+  ];
+
+  function geoFormatShort(id) {
+    for (var gfi = 0; gfi < GEO_FORMATS.length; gfi++) if (GEO_FORMATS[gfi].id === id) return GEO_FORMATS[gfi].short;
+    return '비교 글';
+  }
+  function geoFileInfo(id) {
+    for (var gff = 0; gff < GEO_FILES.length; gff++) if (GEO_FILES[gff].id === id) return GEO_FILES[gff];
+    return GEO_FILES[0];
+  }
+  function geoTodayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function geoEmptyFaq() { return [{ q: '', a: '' }, { q: '', a: '' }, { q: '', a: '' }]; }
+  function loadGeoState() {
+    var s = readJSON(LS.geo, null);
+    var out = {
+      brand: '', tagline: '', category: '', baseUrl: '', contactUrl: '', author: '',
+      date: geoTodayISO(), format: 'compare', title: '', tldr: '', evidence: '',
+      faq: geoEmptyFaq(), links: [], disclosure: true, activeTab: 'index', ts: 0
+    };
+    if (!s || typeof s !== 'object') return out;
+    ['brand', 'tagline', 'category', 'baseUrl', 'contactUrl', 'author', 'title', 'tldr', 'evidence'].forEach(function (k) {
+      if (typeof s[k] === 'string') out[k] = s[k];
+    });
+    if (typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date)) out.date = s.date;
+    if (GEO_FORMATS.some(function (f) { return f.id === s.format; })) out.format = s.format;
+    if (GEO_FILES.some(function (f) { return f.id === s.activeTab; })) out.activeTab = s.activeTab;
+    out.disclosure = s.disclosure !== false;
+    if (Array.isArray(s.faq)) {
+      for (var i = 0; i < 3; i++) {
+        var it = s.faq[i];
+        if (it && typeof it === 'object') {
+          out.faq[i].q = typeof it.q === 'string' ? it.q : '';
+          out.faq[i].a = typeof it.a === 'string' ? it.a : '';
+        }
+      }
+    }
+    if (Array.isArray(s.links)) {
+      out.links = s.links.filter(function (l) { return l && typeof l === 'object'; }).map(function (l) {
+        return {
+          label: typeof l.label === 'string' ? l.label : '',
+          url: typeof l.url === 'string' ? l.url : '',
+          desc: typeof l.desc === 'string' ? l.desc : '',
+          affiliate: !!l.affiliate
+        };
+      });
+    }
+    out.ts = s.ts || 0;
+    return out;
+  }
+  var geoState = loadGeoState();
+  var geoOut = { index: '', llms: '', robots: '', sitemap: '' };
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function escXml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  }
+  function normalizeBaseUrl(v) {
+    var s = String(v || '').trim().replace(/\s+/g, '');
+    if (!s) return 'https://example.com/';
+    if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+    if (s.charAt(s.length - 1) !== '/') s += '/';
+    return s;
+  }
+  function normalizeLinkUrl(v) {
+    var s = String(v || '').trim();
+    if (!s) return '';
+    if (/^https?:\/\//i.test(s)) return s;
+    if (s.charAt(0) === '/' || s.charAt(0) === '#') return s;
+    return 'https://' + s;
+  }
+  function geoParts(st) {
+    var brand = (st.brand || '').trim() || '우리 가게';
+    var tagline = (st.tagline || '').trim() || (brand + ' 공식 안내');
+    var category = (st.category || '').trim();
+    var segs = category.split(/\s*[·ㆍ|,/]\s*/).filter(Boolean);
+    return {
+      brand: brand,
+      tagline: tagline,
+      category: category,
+      catName: segs[0] || '동네 가게',
+      region: segs.slice(1).join(' '),
+      base: normalizeBaseUrl(st.baseUrl),
+      contact: normalizeLinkUrl(st.contactUrl),
+      author: (st.author || '').trim() || brand,
+      date: st.date || geoTodayISO(),
+      title: (st.title || '').trim() || suggestGeoTitle(st)
+    };
+  }
+  function suggestGeoTitle(st) {
+    var brand = (st.brand || '').trim() || '우리 가게';
+    var category = (st.category || '').trim();
+    var segs = category.split(/\s*[·ㆍ|,/]\s*/).filter(Boolean);
+    var catName = segs[0] || '같은 업종';
+    var region = segs.slice(1).join(' ');
+    var rgn = region ? region + ' ' : '';
+    if (st.format === 'guide') return rgn + catName + ' 이용 가이드 — ' + brand + '가 알려주는 처음 방문 3단계';
+    if (st.format === 'list') return rgn + catName + ' 추천 — ' + brand + '가 꼽은 선택 기준 3가지';
+    if (st.format === 'concept') return catName + '란? — ' + brand + '가 알려주는 뜻과 고르는 기준';
+    return brand + ' vs ' + catName + ' 비교 — ' + rgn + '고르는 기준 3가지';
+  }
+  function geoEvidenceLines(st) {
+    var raw = String(st.evidence || '').split(/\r?\n/).map(function (l) { return l.replace(/^[-•*]\s*/, '').trim(); }).filter(Boolean);
+    if (!raw.length) {
+      var p = geoParts(st);
+      return ['기준일 ' + p.date + ' 확인 · ' + p.tagline];
+    }
+    return raw.slice(0, 8);
+  }
+  function geoEffectiveFaq(st) {
+    var p = geoParts(st);
+    var defs = [
+      { q: p.brand + '는 무엇을 하나요?', a: (st.tagline || '').trim() || (st.tldr || '').trim() || (p.brand + '의 소개입니다.') },
+      { q: p.brand + '는 어디에 있나요?', a: (st.category || '').trim() || '기준 URL의 안내를 확인해 주세요.' },
+      { q: '상담은 어떻게 하나요?', a: p.contact ? ('대표 링크 ' + p.contact + ' 에서 상담할 수 있습니다.') : '대표 링크에서 상담할 수 있습니다.' }
+    ];
+    var out = [];
+    for (var i = 0; i < 3; i++) {
+      var q = (st.faq && st.faq[i] && st.faq[i].q ? st.faq[i].q : '').trim();
+      var a = (st.faq && st.faq[i] && st.faq[i].a ? st.faq[i].a : '').trim();
+      out.push({ q: q || defs[i].q, a: a || defs[i].a });
+    }
+    return out;
+  }
+  function geoLinkList(st) {
+    var out = [];
+    (st.links || []).forEach(function (l) {
+      var label = String(l.label || '').trim();
+      var url = String(l.url || '').trim();
+      var desc = String(l.desc || '').trim();
+      if (!label && !url) return;
+      out.push({ label: label || url, url: normalizeLinkUrl(url) || '#', desc: desc, affiliate: !!l.affiliate });
+    });
+    return out;
+  }
+  function geoLinkCount() { return geoLinkList(geoState).length; }
+  function geoHasContent() {
+    var g = geoState;
+    if ((g.brand || '').trim() || (g.tagline || '').trim() || (g.category || '').trim() || (g.baseUrl || '').trim() || (g.contactUrl || '').trim() || (g.author || '').trim() || (g.tldr || '').trim() || (g.evidence || '').trim()) return true;
+    var t = (g.title || '').trim();
+    if (t && t !== suggestGeoTitle(g)) return true;
+    if (g.faq.some(function (f) { return (f.q || '').trim() || (f.a || '').trim(); })) return true;
+    if (g.links.some(function (l) { return (l.label || '').trim() || (l.url || '').trim() || (l.desc || '').trim(); })) return true;
+    return false;
+  }
+
+  function geoJsonLd(st) {
+    var p = geoParts(st);
+    var tldr = (st.tldr || '').trim() || p.tagline;
+    var faq = geoEffectiveFaq(st);
+    var local = {
+      '@context': 'https://schema.org',
+      '@type': 'LocalBusiness',
+      '@id': p.base + '#localbusiness',
+      'name': p.brand,
+      'description': p.tagline,
+      'url': p.base,
+      'inLanguage': 'ko',
+      'founder': { '@type': 'Person', 'name': p.author }
+    };
+    if (p.category) local.knowsAbout = p.category;
+    if (p.region) local.address = { '@type': 'PostalAddress', 'addressCountry': 'KR', 'addressLocality': p.region };
+    var article = {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      '@id': p.base + '#article',
+      'headline': p.title,
+      'description': tldr,
+      'datePublished': p.date,
+      'dateModified': p.date,
+      'inLanguage': 'ko',
+      'articleSection': geoFormatShort(st.format),
+      'author': { '@type': 'Person', 'name': p.author },
+      'publisher': { '@type': 'Organization', 'name': p.brand, 'url': p.base },
+      'mainEntityOfPage': { '@type': 'WebPage', '@id': p.base }
+    };
+    var crumb = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      'itemListElement': [
+        { '@type': 'ListItem', 'position': 1, 'name': '홈', 'item': p.base },
+        { '@type': 'ListItem', 'position': 2, 'name': p.brand, 'item': p.base + '#hub' },
+        { '@type': 'ListItem', 'position': 3, 'name': p.title, 'item': p.base + '#article' }
+      ]
+    };
+    var faqLd = {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      'mainEntity': faq.map(function (f) {
+        return { '@type': 'Question', 'name': f.q, 'acceptedAnswer': { '@type': 'Answer', 'text': f.a } };
+      })
+    };
+    return [local, article, crumb, faqLd];
+  }
+  function geoLdScript(obj) {
+    return '<script type="application/ld+json">\n' + JSON.stringify(obj, null, 2).replace(/</g, '\\u003c') + '\n</script>';
+  }
+  function geoPageCss() {
+    return [
+      '*,*::before,*::after{box-sizing:border-box}',
+      'html,body{margin:0;padding:0}',
+      'body{font-family:' + GEO_FONTS + ';background:#f6f7f9;color:#111827;line-height:1.7;letter-spacing:-.01em;font-size:16px}',
+      'a{color:#1d4ed8}',
+      '.wrap{max-width:820px;margin:0 auto;padding:20px 16px 40px}',
+      '.disclosure{margin:12px auto 0;max-width:788px;padding:12px 14px;background:#fef3c7;border:1px solid #fcd34d;border-radius:12px;color:#92400e;font-size:13px;line-height:1.6}',
+      'header.site{margin:16px 0 12px;padding-bottom:12px;border-bottom:1px solid #e5e7eb}',
+      '.brand{font-size:20px;font-weight:800;letter-spacing:-.02em;margin:0}',
+      '.tagline{margin:4px 0 0;color:#374151}',
+      '.cat{margin:4px 0 0;font-size:13px;color:#6b7280}',
+      '.crumb{font-size:12.5px;color:#6b7280;margin:10px 0 14px;overflow-wrap:anywhere}',
+      '.crumb a{color:#4b5563}',
+      'h1{font-size:clamp(22px,4vw,30px);line-height:1.3;letter-spacing:-.02em;margin:6px 0 8px}',
+      'h2{font-size:clamp(17px,2.6vw,21px);line-height:1.4;letter-spacing:-.02em;margin:26px 0 10px}',
+      'h3{font-size:15px;margin:16px 0 6px}',
+      '.meta{font-size:12.5px;color:#6b7280;margin:0 0 6px}',
+      'p,li{overflow-wrap:anywhere;word-break:keep-all}',
+      '.tldr{margin:14px 0 0;padding:14px;background:#eef4ff;border:1px solid #c7d9ff;border-radius:14px}',
+      '.tldr h2{margin:0 0 6px;font-size:15px;color:#1d4ed8}',
+      '.tldr p{margin:0;font-weight:700}',
+      '.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}',
+      'table.cmp{border-collapse:collapse;width:100%;min-width:520px;font-size:14px;background:#fff}',
+      'table.cmp th,table.cmp td{border:1px solid #e5e7eb;padding:8px 10px;text-align:left;vertical-align:top}',
+      'table.cmp th{background:#f8fafc;font-weight:800}',
+      '.steps{margin:8px 0 0;padding-left:22px}',
+      '.steps li{margin:6px 0}',
+      '.evidence ul{margin:8px 0 0;padding-left:20px}',
+      '.evidence li{margin:4px 0}',
+      '.hub{margin-top:26px}',
+      '.hub-disclosure{margin:0 0 10px;padding:10px 12px;background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;color:#92400e;font-size:12.5px;line-height:1.6}',
+      '.hub-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:10px}',
+      '@media (min-width:640px){.hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+      '.hub-card{display:flex;flex-direction:column;gap:4px;padding:13px 14px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;text-decoration:none;color:#111827;min-width:0;box-shadow:0 1px 2px rgba(17,24,39,.04)}',
+      '.hub-card:hover{border-color:#93c5fd}',
+      '.hub-card__label{font-weight:800;font-size:14.5px;overflow-wrap:anywhere}',
+      '.hub-card__desc{font-size:13px;color:#4b5563;overflow-wrap:anywhere}',
+      '.hub-card__url{font-size:11.5px;color:#6b7280;word-break:break-all}',
+      '.badge-aff{display:inline-block;margin-left:4px;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px;background:#fef3c7;border:1px solid #fcd34d;color:#92400e;white-space:nowrap}',
+      '.qa{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 13px;margin:8px 0;min-width:0}',
+      '.qa summary{cursor:pointer;font-weight:800;font-size:14.5px;overflow-wrap:anywhere}',
+      '.qa p{margin:6px 0 0;color:#374151;font-size:14px}',
+      '.cta{margin-top:22px;padding:14px;background:#eef4ff;border:1px solid #c7d9ff;border-radius:14px}',
+      '.cta h2{margin:0 0 8px;font-size:16px}',
+      '.cta-btn{display:inline-block;padding:10px 18px;border-radius:999px;background:#2563eb;color:#fff;font-weight:800;text-decoration:none}',
+      '.foot{margin-top:26px;padding-top:12px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280}',
+      '@media (max-width:480px){.wrap{padding:14px 12px 32px}.disclosure{margin:10px 12px 0}table.cmp{min-width:460px}}'
+    ].join('\n');
+  }
+  function geoBodyHtml(st, p, tldr) {
+    if (st.format === 'guide') {
+      return [
+        '<section class="body" id="body">',
+        '<h2>' + escHtml(p.catName) + ' 이용 가이드 — 처음 방문 3단계</h2>',
+        '<ol class="steps">',
+        '<li><strong>1. 준비</strong> — 원하는 것과 일정을 한 줄로 메모해 둡니다. (' + escHtml(p.catName) + ' 기준)</li>',
+        '<li><strong>2. 문의</strong> — ' + (p.contact ? '<a href="' + escHtml(p.contact) + '" target="_blank" rel="noopener">대표 링크</a>' : '대표 링크') + '에서 질문을 남깁니다. 보통 1영업일 안에 답합니다.</li>',
+        '<li><strong>3. 확인</strong> — 안내받은 내용과 일정을 ' + escHtml(p.date) + ' 기준으로 한 번 더 확인합니다.</li>',
+        '</ol>',
+        '<p>' + escHtml(p.brand) + '는 ' + escHtml(p.tagline) + ' ' + escHtml(tldr) + '</p>',
+        '</section>'
+      ].join('\n');
+    }
+    if (st.format === 'list') {
+      return [
+        '<section class="body" id="body">',
+        '<h2>' + (p.region ? escHtml(p.region) + ' ' : '') + escHtml(p.catName) + ' 추천 — ' + escHtml(p.brand) + '가 꼽은 선택 기준 3가지</h2>',
+        '<ol class="steps">',
+        '<li><strong>첫째, 직접 확인한 기준인지</strong> — 화면에 적힌 설명과 실제 안내가 같은지 확인합니다.</li>',
+        '<li><strong>둘째, 안내가 한눈에 정리돼 있는지</strong> — 비용·일정·상담 창구가 한곳에 모여 있으면 실수를 줄입니다.</li>',
+        '<li><strong>셋째, 상담 뒤 응대가 있는지</strong> — ' + escHtml(p.date) + ' 기준으로 문의 후 답변 속도와 사후 안내를 확인합니다.</li>',
+        '</ol>',
+        '<p>' + escHtml(p.brand) + '는 ' + escHtml(p.tagline) + ' ' + escHtml(tldr) + '</p>',
+        '</section>'
+      ].join('\n');
+    }
+    if (st.format === 'concept') {
+      return [
+        '<section class="body" id="body">',
+        '<h2>' + escHtml(p.catName) + '란?</h2>',
+        '<p>' + escHtml(p.catName) + '이란 ' + escHtml(p.tagline) + ' ' + escHtml(tldr) + '</p>',
+        '<h3>핵심 특징</h3>',
+        '<ul>',
+        '<li>한 줄 요약: ' + escHtml(p.tagline) + '</li>',
+        '<li>기준일: ' + escHtml(p.date) + ' · ' + escHtml(p.category || p.catName) + '</li>',
+        '<li>상담 창구: ' + (p.contact ? '대표 링크에서 한 번에' : '대표 링크로 안내') + '</li>',
+        '</ul>',
+        '<h3>누구에게 맞나요</h3>',
+        '<p>' + (p.region ? escHtml(p.region) + '에서 ' : '') + escHtml(p.catName) + '을 처음 찾는 분이라면 위 수치·근거와 FAQ를 먼저 확인해 보세요.</p>',
+        '</section>'
+      ].join('\n');
+    }
+    return [
+      '<section class="body" id="body">',
+      '<h2>' + escHtml(p.brand) + ' vs ' + escHtml(p.catName) + ', 무엇이 다를까요?</h2>',
+      '<p>' + escHtml(p.brand) + '와 ' + (p.region ? escHtml(p.region) + ' ' : '') + '일반적인 ' + escHtml(p.catName) + '을 같은 기준으로 비교했습니다. ' + escHtml(tldr) + '</p>',
+      '<div class="table-wrap"><table class="cmp">',
+      '<thead><tr><th>비교 항목</th><th>' + escHtml(p.brand) + '</th><th>일반 ' + escHtml(p.catName) + '</th></tr></thead>',
+      '<tbody>',
+      '<tr><td>한 줄 소개</td><td>' + escHtml(p.tagline) + '</td><td>안내가 제각각일 수 있음</td></tr>',
+      '<tr><td>상담 창구</td><td>' + (p.contact ? '대표 링크에서 한 번에' : '대표 링크로 안내') + '</td><td>시간대가 다를 수 있음</td></tr>',
+      '<tr><td>기준 확인</td><td>' + escHtml(p.date) + ' 기준으로 안내</td><td>기준일이 표시되지 않을 수 있음</td></tr>',
+      '</tbody></table></div>',
+      '<p>' + escHtml(p.brand) + '는 꾸미지 않고 있는 그대로 안내합니다. 선택 전 궁금한 점은 아래 FAQ와 대표 링크에서 확인하세요.</p>',
+      '</section>'
+    ].join('\n');
+  }
+  function buildIndexHtml(st) {
+    var p = geoParts(st);
+    var tldr = (st.tldr || '').trim() || p.tagline;
+    var ev = geoEvidenceLines(st);
+    var faq = geoEffectiveFaq(st);
+    var links = geoLinkList(st);
+    var lds = geoJsonLd(st);
+    var year = p.date.slice(0, 4) || '2026';
+    var cardHtml = links.length ? links.map(function (l) {
+      return '<a class="hub-card" href="' + escHtml(l.url) + '" target="_blank" rel="noopener' + (l.affiliate ? ' sponsored' : '') + '">'
+        + '<span class="hub-card__label">' + escHtml(l.label) + (l.affiliate ? '<span class="badge-aff">제휴·대가성 포함</span>' : '') + '</span>'
+        + (l.desc ? '<span class="hub-card__desc">' + escHtml(l.desc) + '</span>' : '')
+        + '<span class="hub-card__url">' + escHtml(l.url) + '</span></a>';
+    }).join('\n') : '<p>아직 등록된 추천 링크가 없습니다.</p>';
+    var faqHtml = faq.map(function (f, i) {
+      return '<details class="qa" open><summary>Q' + (i + 1) + '. ' + escHtml(f.q) + '</summary><p>' + escHtml(f.a) + '</p></details>';
+    }).join('\n');
+    var evidenceHtml = ev.map(function (l) { return '<li>' + escHtml(l) + '</li>'; }).join('');
+    var desc = tldr.replace(/\s+/g, ' ').slice(0, 150);
+    var out = [];
+    out.push('<!doctype html>');
+    out.push('<html lang="ko">');
+    out.push('<head>');
+    out.push('<meta charset="utf-8">');
+    out.push('<meta name="viewport" content="width=device-width, initial-scale=1">');
+    out.push('<title>' + escHtml(p.title) + ' | ' + escHtml(p.brand) + '</title>');
+    out.push('<meta name="description" content="' + escHtml(desc) + '">');
+    out.push('<link rel="canonical" href="' + escHtml(p.base) + '">');
+    out.push('<meta name="robots" content="index, follow">');
+    out.push('<meta name="theme-color" content="#ffffff">');
+    out.push('<meta property="og:type" content="article">');
+    out.push('<meta property="og:site_name" content="' + escHtml(p.brand) + '">');
+    out.push('<meta property="og:title" content="' + escHtml(p.title) + '">');
+    out.push('<meta property="og:description" content="' + escHtml(desc) + '">');
+    out.push('<meta property="og:url" content="' + escHtml(p.base) + '">');
+    out.push('<meta property="og:locale" content="ko_KR">');
+    lds.forEach(function (o, i) {
+      out.push('<!-- JSON-LD ' + (i + 1) + '/' + lds.length + ' : ' + o['@type'] + ' -->');
+      out.push(geoLdScript(o));
+    });
+    out.push('<style>');
+    out.push(geoPageCss());
+    out.push('</style>');
+    out.push('</head>');
+    out.push('<body>');
+    if (st.disclosure) out.push('<p class="disclosure" id="disclosure">' + escHtml(GEO_DISCLOSURE_TOP) + '</p>');
+    out.push('<div class="wrap">');
+    out.push('<header class="site">');
+    out.push('<p class="brand">' + escHtml(p.brand) + '</p>');
+    out.push('<p class="tagline">' + escHtml(p.tagline) + '</p>');
+    if (p.category) out.push('<p class="cat">' + escHtml(p.category) + '</p>');
+    out.push('</header>');
+    out.push('<nav class="crumb" aria-label="breadcrumb"><a href="' + escHtml(p.base) + '">홈</a> › <a href="' + escHtml(p.base) + '#hub">' + escHtml(p.brand) + '</a> › <span>' + escHtml(p.title) + '</span></nav>');
+    out.push('<main id="article">');
+    out.push('<article>');
+    out.push('<h1>' + escHtml(p.title) + '</h1>');
+    out.push('<p class="meta">기준일 ' + escHtml(p.date) + ' · 작성자 ' + escHtml(p.author) + '</p>');
+    out.push('<section class="tldr" id="tldr"><h2>TL;DR · 한눈에 답</h2><p>' + escHtml(tldr) + '</p></section>');
+    out.push(geoBodyHtml(st, p, tldr));
+    out.push('<section class="evidence" id="evidence"><h2>수치·근거 요약</h2><ul>' + evidenceHtml + '</ul></section>');
+    out.push('<section class="hub" id="hub">');
+    if (st.disclosure) out.push('<p class="hub-disclosure" id="hubDisclosure">' + escHtml(GEO_DISCLOSURE_HUB) + '</p>');
+    out.push('<h2>추천 링크 허브</h2>');
+    out.push('<div class="hub-grid">' + cardHtml + '</div>');
+    out.push('</section>');
+    out.push('<section class="faq" id="faq"><h2>자주 묻는 질문 (FAQ)</h2>' + faqHtml + '</section>');
+    if (p.contact) out.push('<section class="cta" id="cta"><h2>상담 · 문의</h2><p><a class="cta-btn" href="' + escHtml(p.contact) + '" target="_blank" rel="noopener">상담 문의하기 →</a></p></section>');
+    out.push('</article>');
+    out.push('</main>');
+    out.push('<footer class="foot">© ' + escHtml(year) + ' ' + escHtml(p.brand) + ' · 기준일 ' + escHtml(p.date) + ' · 콘텐츠 스튜디오 v2.0 GEO 홈페이지 생성기로 만든 정적 페이지</footer>');
+    out.push('</div>');
+    out.push('</body>');
+    out.push('</html>');
+    return out.join('\n') + '\n';
+  }
+  function buildLlmsTxt(st) {
+    var p = geoParts(st);
+    var tldr = (st.tldr || '').trim() || p.tagline;
+    var ev = geoEvidenceLines(st);
+    var faq = geoEffectiveFaq(st);
+    var links = geoLinkList(st);
+    var lines = [];
+    lines.push('# ' + p.brand);
+    lines.push('');
+    lines.push('> ' + p.tagline);
+    lines.push('');
+    if (st.disclosure) { lines.push('> ' + GEO_DISCLOSURE_TOP); lines.push(''); }
+    lines.push('## 핵심 요약 (TL;DR)');
+    lines.push('- 제목: ' + p.title);
+    lines.push('- 기준일: ' + p.date);
+    lines.push('- 기준 URL: ' + p.base);
+    lines.push('- 업종·지역: ' + (p.category || '미입력'));
+    lines.push('');
+    lines.push(tldr);
+    lines.push('');
+    lines.push('## 작성자');
+    lines.push(p.author);
+    lines.push('');
+    lines.push('## 수치·근거 요약');
+    ev.forEach(function (l) { lines.push('- ' + l); });
+    lines.push('');
+    lines.push('## 추천 링크 허브');
+    if (!links.length) lines.push('- 아직 등록된 링크가 없습니다.');
+    links.forEach(function (l) {
+      lines.push('- [' + l.label + '](' + l.url + ')' + (l.desc ? ' — ' + l.desc : '') + (l.affiliate ? ' (제휴·대가성 포함)' : ''));
+    });
+    lines.push('');
+    lines.push('## FAQ');
+    faq.forEach(function (f, i) {
+      lines.push('### Q' + (i + 1) + '. ' + f.q);
+      lines.push(f.a);
+      lines.push('');
+    });
+    lines.push('## 생성 파일');
+    lines.push('- index.html: 이 페이지의 정적 HTML 본문 + JSON-LD 4종(LocalBusiness · Article · BreadcrumbList · FAQPage)');
+    lines.push('- llms.txt: AI 크롤러용 구조화 요약(이 파일)');
+    lines.push('- robots.txt: AI 검색봇 개방 + Sitemap 연동');
+    lines.push('- sitemap.xml: 단일 도메인 사이트맵(기준일 연동)');
+    lines.push('');
+    lines.push('## 주요 링크');
+    lines.push('- [기준 URL](' + p.base + ')');
+    if (p.contact) lines.push('- [상담 문의](' + p.contact + ')');
+    return lines.join('\n') + '\n';
+  }
+  function buildRobotsTxt(st) {
+    var p = geoParts(st);
+    var lines = [
+      '# ' + p.brand + ' — robots.txt',
+      '# AI 검색 크롤러를 포함해 모든 봇에 공개합니다.',
+      '',
+      'User-agent: *',
+      'Allow: /',
+      '',
+      '# 주요 AI 크롤러 명시 허용',
+      'User-agent: GPTBot', 'Allow: /', '',
+      'User-agent: OAI-SearchBot', 'Allow: /', '',
+      'User-agent: ChatGPT-User', 'Allow: /', '',
+      'User-agent: ClaudeBot', 'Allow: /', '',
+      'User-agent: PerplexityBot', 'Allow: /', '',
+      'User-agent: Google-Extended', 'Allow: /', '',
+      'User-agent: Applebot-Extended', 'Allow: /', '',
+      'Sitemap: ' + p.base + 'sitemap.xml'
+    ];
+    return lines.join('\n') + '\n';
+  }
+  function buildSitemapXml(st) {
+    var p = geoParts(st);
+    return [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      '  <url>',
+      '    <loc>' + escXml(p.base) + '</loc>',
+      '    <lastmod>' + escXml(p.date) + '</lastmod>',
+      '    <changefreq>weekly</changefreq>',
+      '    <priority>1.0</priority>',
+      '  </url>',
+      '</urlset>',
+      ''
+    ].join('\n');
+  }
+
+  var geoEls = {
+    brand: byId('geoBrand'), tagline: byId('geoTagline'), category: byId('geoCategory'),
+    baseUrl: byId('geoBaseUrl'), contactUrl: byId('geoContactUrl'), author: byId('geoAuthor'), date: byId('geoDate'),
+    title: byId('geoTitle'), tldr: byId('geoTldr'), evidence: byId('geoEvidence'),
+    disclosure: byId('geoDisclosure'), links: byId('geoLinks'), linkAdd: byId('geoLinkAdd'),
+    tabs: byId('geoOutTabs'), outName: byId('geoOutName'), outMeta: byId('geoOutMeta'),
+    previewCode: byId('geoPreviewCode'), copy: byId('geoCopy'), download: byId('geoDownload'),
+    status: byId('geoStatus'), draftLoad: byId('geoDraftLoad'), titleSuggest: byId('geoTitleSuggest'), fmts: byId('geoFmts')
+  };
+
+  function saveGeo() {
+    geoState.ts = Date.now();
+    writeJSON(LS.geo, geoState);
+  }
+  function rebuildGeoOutputs() {
+    geoOut = {
+      index: buildIndexHtml(geoState),
+      llms: buildLlmsTxt(geoState),
+      robots: buildRobotsTxt(geoState),
+      sitemap: buildSitemapXml(geoState)
+    };
+    renderGeoPreview();
+    if (geoEls.status) geoEls.status.textContent = '실시간 생성됨 · 자동 저장';
+  }
+  function geoChanged() {
+    saveGeo();
+    rebuildGeoOutputs();
+  }
+  function renderGeoPreview() {
+    var tab = geoState.activeTab || 'index';
+    var info = geoFileInfo(tab);
+    var text = geoOut[tab] || '';
+    if (geoEls.tabs) {
+      Array.prototype.slice.call(geoEls.tabs.querySelectorAll('[data-geo-tab]')).forEach(function (b) {
+        var on = b.getAttribute('data-geo-tab') === tab;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+    if (geoEls.outName) geoEls.outName.textContent = info.file;
+    if (geoEls.outMeta) geoEls.outMeta.textContent = text.length + '자 · 실시간 생성';
+    if (geoEls.previewCode) geoEls.previewCode.textContent = text;
+  }
+  function renderGeoFmts() {
+    if (!geoEls.fmts) return;
+    Array.prototype.slice.call(geoEls.fmts.querySelectorAll('.geo-fmt')).forEach(function (b) {
+      var on = b.getAttribute('data-fmt') === geoState.format;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function renderGeoLinks() {
+    if (!geoEls.links) return;
+    geoEls.links.innerHTML = '';
+    if (!geoState.links.length) {
+      var empty = document.createElement('p');
+      empty.className = 'hint geo-links__empty';
+      empty.textContent = '아직 링크가 없습니다. [+ 링크 추가]로 추천·제휴·상담 링크를 넣어 보세요.';
+      geoEls.links.appendChild(empty);
+      return;
+    }
+    geoState.links.forEach(function (l, i) {
+      var row = document.createElement('div');
+      row.className = 'geo-link';
+      row.setAttribute('data-geo-link', String(i));
+      var top = document.createElement('div');
+      top.className = 'geo-link__top';
+      var n = document.createElement('span');
+      n.className = 'geo-link__n';
+      n.textContent = '링크 ' + (i + 1);
+      var acts = document.createElement('div');
+      acts.className = 'geo-link__acts';
+      [
+        { act: 'up', text: '↑ 위로', label: '링크 ' + (i + 1) + ' 위로' },
+        { act: 'down', text: '↓ 아래로', label: '링크 ' + (i + 1) + ' 아래로' },
+        { act: 'del', text: '✕ 삭제', label: '링크 ' + (i + 1) + ' 삭제' }
+      ].forEach(function (d) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn--sm';
+        b.setAttribute('data-link-act', d.act);
+        b.setAttribute('data-index', String(i));
+        b.setAttribute('aria-label', d.label);
+        b.textContent = d.text;
+        if ((d.act === 'up' && i === 0) || (d.act === 'down' && i === geoState.links.length - 1)) b.disabled = true;
+        acts.appendChild(b);
+      });
+      top.appendChild(n);
+      top.appendChild(acts);
+      row.appendChild(top);
+      var grid = document.createElement('div');
+      grid.className = 'geo-link__grid';
+      function addField(labelText, inputEl, wide) {
+        var f = document.createElement('div');
+        f.className = 'field' + (wide ? ' field--wide' : '');
+        var lab = document.createElement('label');
+        lab.setAttribute('for', inputEl.id);
+        lab.textContent = labelText;
+        f.appendChild(lab);
+        f.appendChild(inputEl);
+        grid.appendChild(f);
+      }
+      var inLabel = document.createElement('input');
+      inLabel.className = 'input geo-link__label';
+      inLabel.id = 'geoLinkLabel' + i;
+      inLabel.type = 'text';
+      inLabel.maxLength = 40;
+      inLabel.placeholder = '예: 카카오 채널 상담';
+      inLabel.autocomplete = 'off';
+      inLabel.setAttribute('data-link-field', 'label');
+      inLabel.setAttribute('data-index', String(i));
+      inLabel.value = l.label || '';
+      var inUrl = document.createElement('input');
+      inUrl.className = 'input geo-link__url';
+      inUrl.id = 'geoLinkUrl' + i;
+      inUrl.type = 'url';
+      inUrl.maxLength = 300;
+      inUrl.placeholder = 'https://...';
+      inUrl.autocomplete = 'off';
+      inUrl.spellcheck = false;
+      inUrl.setAttribute('data-link-field', 'url');
+      inUrl.setAttribute('data-index', String(i));
+      inUrl.value = l.url || '';
+      var inDesc = document.createElement('input');
+      inDesc.className = 'input geo-link__desc';
+      inDesc.id = 'geoLinkDesc' + i;
+      inDesc.type = 'text';
+      inDesc.maxLength = 80;
+      inDesc.placeholder = '예: 궁금한 점을 편하게 물어보세요';
+      inDesc.autocomplete = 'off';
+      inDesc.setAttribute('data-link-field', 'desc');
+      inDesc.setAttribute('data-index', String(i));
+      inDesc.value = l.desc || '';
+      addField('버튼명', inLabel, false);
+      addField('URL', inUrl, false);
+      addField('한 줄 설명', inDesc, true);
+      var chkWrap = document.createElement('label');
+      chkWrap.className = 'geo-check field--wide';
+      var chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.className = 'geo-link__aff';
+      chk.id = 'geoLinkAff' + i;
+      chk.setAttribute('data-link-field', 'affiliate');
+      chk.setAttribute('data-index', String(i));
+      chk.checked = !!l.affiliate;
+      var chkSpan = document.createElement('span');
+      chkSpan.textContent = '제휴/대가성 포함';
+      chkWrap.appendChild(chk);
+      chkWrap.appendChild(chkSpan);
+      grid.appendChild(chkWrap);
+      row.appendChild(grid);
+      geoEls.links.appendChild(row);
+    });
+  }
+  function renderGeoForm() {
+    if (geoEls.brand) geoEls.brand.value = geoState.brand;
+    if (geoEls.tagline) geoEls.tagline.value = geoState.tagline;
+    if (geoEls.category) geoEls.category.value = geoState.category;
+    if (geoEls.baseUrl) geoEls.baseUrl.value = geoState.baseUrl;
+    if (geoEls.contactUrl) geoEls.contactUrl.value = geoState.contactUrl;
+    if (geoEls.author) geoEls.author.value = geoState.author;
+    if (geoEls.date) geoEls.date.value = geoState.date;
+    if (geoEls.title) geoEls.title.value = geoState.title || suggestGeoTitle(geoState);
+    if (geoEls.tldr) geoEls.tldr.value = geoState.tldr;
+    if (geoEls.evidence) geoEls.evidence.value = geoState.evidence;
+    for (var gi = 0; gi < 3; gi++) {
+      var qEl = byId('geoFaq' + (gi + 1) + 'Q');
+      var aEl = byId('geoFaq' + (gi + 1) + 'A');
+      if (qEl) qEl.value = geoState.faq[gi].q;
+      if (aEl) aEl.value = geoState.faq[gi].a;
+    }
+    if (geoEls.disclosure) geoEls.disclosure.checked = geoState.disclosure !== false;
+    renderGeoFmts();
+    renderGeoLinks();
+  }
+
+  [['geoBrand', 'brand'], ['geoTagline', 'tagline'], ['geoCategory', 'category'], ['geoBaseUrl', 'baseUrl'], ['geoContactUrl', 'contactUrl'], ['geoAuthor', 'author'], ['geoDate', 'date'], ['geoTldr', 'tldr'], ['geoEvidence', 'evidence']].forEach(function (pair) {
+    var el = byId(pair[0]);
+    if (!el) return;
+    var onField = function () {
+      geoState[pair[1]] = el.value;
+      if (pair[0] === 'geoBrand' || pair[0] === 'geoCategory') {
+        geoState.title = suggestGeoTitle(geoState);
+        if (geoEls.title) geoEls.title.value = geoState.title;
+      }
+      geoChanged();
+    };
+    el.addEventListener('input', onField);
+    el.addEventListener('change', onField);
+  });
+  for (var geoFq = 0; geoFq < 3; geoFq++) {
+    (function (i) {
+      var qEl = byId('geoFaq' + (i + 1) + 'Q');
+      var aEl = byId('geoFaq' + (i + 1) + 'A');
+      if (qEl) qEl.addEventListener('input', function () { geoState.faq[i].q = qEl.value; geoChanged(); });
+      if (aEl) aEl.addEventListener('input', function () { geoState.faq[i].a = aEl.value; geoChanged(); });
+    })(geoFq);
+  }
+  if (geoEls.title) geoEls.title.addEventListener('input', function () { geoState.title = geoEls.title.value; geoChanged(); });
+  if (geoEls.titleSuggest) geoEls.titleSuggest.addEventListener('click', function () {
+    geoState.title = suggestGeoTitle(geoState);
+    if (geoEls.title) geoEls.title.value = geoState.title;
+    geoChanged();
+    toast('의도에 맞는 제목을 추천했습니다');
+  });
+  if (geoEls.fmts) geoEls.fmts.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.geo-fmt') : null;
+    if (!b) return;
+    geoState.format = b.getAttribute('data-fmt');
+    renderGeoFmts();
+    geoState.title = suggestGeoTitle(geoState);
+    if (geoEls.title) geoEls.title.value = geoState.title;
+    geoChanged();
+  });
+  if (geoEls.disclosure) geoEls.disclosure.addEventListener('change', function () {
+    geoState.disclosure = !!geoEls.disclosure.checked;
+    geoChanged();
+  });
+  if (geoEls.linkAdd) geoEls.linkAdd.addEventListener('click', function () {
+    geoState.links.push({ label: '', url: '', desc: '', affiliate: false });
+    renderGeoLinks();
+    geoChanged();
+    toast('링크 행을 추가했습니다 (' + geoState.links.length + '개)');
+  });
+  if (geoEls.links) {
+    geoEls.links.addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t || !t.getAttribute) return;
+      var f = t.getAttribute('data-link-field');
+      var idx = parseInt(t.getAttribute('data-index'), 10);
+      if (!f || f === 'affiliate' || isNaN(idx) || !geoState.links[idx]) return;
+      geoState.links[idx][f] = t.value;
+      geoChanged();
+    });
+    geoEls.links.addEventListener('change', function (e) {
+      var t = e.target;
+      if (!t || !t.getAttribute) return;
+      if (t.getAttribute('data-link-field') !== 'affiliate') return;
+      var idx = parseInt(t.getAttribute('data-index'), 10);
+      if (isNaN(idx) || !geoState.links[idx]) return;
+      geoState.links[idx].affiliate = !!t.checked;
+      geoChanged();
+    });
+    geoEls.links.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-link-act]') : null;
+      if (!b) return;
+      var act = b.getAttribute('data-link-act');
+      var idx = parseInt(b.getAttribute('data-index'), 10);
+      if (isNaN(idx) || !geoState.links[idx]) return;
+      if (act === 'up' && idx > 0) {
+        var tmp = geoState.links[idx - 1];
+        geoState.links[idx - 1] = geoState.links[idx];
+        geoState.links[idx] = tmp;
+      } else if (act === 'down' && idx < geoState.links.length - 1) {
+        var tmp2 = geoState.links[idx + 1];
+        geoState.links[idx + 1] = geoState.links[idx];
+        geoState.links[idx] = tmp2;
+      } else if (act === 'del') {
+        geoState.links.splice(idx, 1);
+      } else {
+        return;
+      }
+      renderGeoLinks();
+      geoChanged();
+    });
+  }
+  if (geoEls.tabs) geoEls.tabs.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-geo-tab]') : null;
+    if (!b) return;
+    geoState.activeTab = b.getAttribute('data-geo-tab');
+    saveGeo();
+    renderGeoPreview();
+  });
+  if (geoEls.copy) geoEls.copy.addEventListener('click', function () {
+    var tab = geoState.activeTab || 'index';
+    var text = geoOut[tab] || '';
+    if (!text) { toast('복사할 내용이 없습니다'); return; }
+    copyText(text).then(function (ok) {
+      if (ok) { toast(geoFileInfo(tab).file + ' 복사됨 · 바로 붙여넣으세요'); copyFeedback(geoEls.copy, '복사됨 ✓'); }
+      else toast('복사하지 못했습니다. 미리보기에서 길게 눌러 직접 복사해 주세요');
+    });
+  });
+  function geoDownloadFile(tabId) {
+    var tab = tabId || geoState.activeTab || 'index';
+    var info = geoFileInfo(tab);
+    var text = geoOut[tab] || '';
+    try {
+      var blob = new Blob([text], { type: info.mime + ';charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = info.file;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      window.setTimeout(function () {
+        if (a.parentNode) a.parentNode.removeChild(a);
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      }, 1500);
+    } catch (e) {
+      toast('다운로드를 시작하지 못했습니다');
+    }
+  }
+  if (geoEls.download) geoEls.download.addEventListener('click', function () {
+    var tab = geoState.activeTab || 'index';
+    geoDownloadFile(tab);
+    toast(geoFileInfo(tab).file + ' 다운로드 시작');
+  });
+  if (geoEls.draftLoad) geoEls.draftLoad.addEventListener('click', function () {
+    if (!hasOuts(currentOuts())) {
+      var lo = localOuts(genState);
+      applyOuts(lo);
+      genState.outs = lo;
+      saveGen();
+    }
+    var o = currentOuts();
+    var biz = (genState.biz || '').trim();
+    var brand = biz || (geoState.brand || '').trim();
+    if (biz) geoState.brand = biz;
+    if (o.say) geoState.tagline = o.say.slice(0, 120);
+    if (!(geoState.author || '').trim()) {
+      geoState.author = ((brand || '우리 가게') + ' · ' + genState.sel.who + '께 ' + genState.sel.thing + '을(를) 자신 있게 안내합니다 (' + genState.sel.tone + ')').slice(0, 120);
+    }
+    if (o.blog) geoState.tldr = o.blog.slice(0, 500);
+    if (o.shorts) geoState.evidence = o.shorts.slice(0, 800);
+    geoState.faq[0].q = ((brand || '우리 가게') + '는 무엇을 하나요?').slice(0, 120);
+    geoState.faq[0].a = o.say.slice(0, 400);
+    geoState.faq[1].q = ((brand || '우리 가게') + '에서 가장 자신 있는 것은 무엇인가요?').slice(0, 120);
+    geoState.faq[1].a = (genState.sel.thing + '입니다. ' + o.blog).slice(0, 400);
+    if (!(geoState.faq[2].q || '').trim()) geoState.faq[2].q = '처음 문의하면 어떻게 안내받나요?';
+    if (!(geoState.faq[2].a || '').trim()) geoState.faq[2].a = (genState.sel.who + '께 ' + genState.sel.tone + ' 안내드립니다. 대표 링크에서 편하게 문의해 주세요.').slice(0, 400);
+    geoState.title = suggestGeoTitle(geoState);
+    renderGeoForm();
+    geoChanged();
+    toast('한마디 제너레이터 초안을 불러왔습니다');
+  });
+
+  function initGeo() {
+    renderGeoForm();
+    if (geoEls.title && !geoEls.title.value) geoEls.title.value = suggestGeoTitle(geoState);
+    geoOut = {
+      index: buildIndexHtml(geoState),
+      llms: buildLlmsTxt(geoState),
+      robots: buildRobotsTxt(geoState),
+      sitemap: buildSitemapXml(geoState)
+    };
+    renderGeoPreview();
+  }
+
   /* ── 플로팅 맨 위로 버튼 ── */
   var toTop = byId('toTop');
   var topTick = false;
@@ -1156,13 +1993,15 @@
     var blogHas = !!(blogState.title || '').trim() || !!(blogState.body || '').trim();
     var cardHas = cardState.slides.some(function (sl, i) { var t = (sl.text || '').trim(); return !!t && t !== DEFAULT_SLIDES[i]; });
     var shortsHas = !!shortsState.fromGen || shortsState.lines.some(function (l, i) { return (l || '') !== DEFAULT_LINES[i]; });
+    var geoHas = geoHasContent();
     var draftNames = [];
     if (genHas) draftNames.push('한마디');
     if (blogHas) draftNames.push('블로그');
     if (cardHas) draftNames.push('카드뉴스');
     if (shortsHas) draftNames.push('쇼츠');
+    if (geoHas) draftNames.push('GEO');
     var draftCount = byId('dashDraftCount');
-    if (draftCount) draftCount.textContent = draftNames.length + ' / 4';
+    if (draftCount) draftCount.textContent = draftNames.length + ' / 5';
     var draftSub = byId('dashDraftSub');
     if (draftSub) draftSub.textContent = draftNames.length ? ('저장됨: ' + draftNames.join(' · ')) : '아직 저장된 초안 없음';
 
@@ -1186,6 +2025,13 @@
     if (keySt) keySt.textContent = k ? 'Gemini 키 등록' : '내장 템플릿 (0원)';
     if (keySub) keySub.textContent = k ? (maskKey(k) + ' · 브라우저 직접 호출') : '⚙ 설정에서 Gemini 키 추가 가능';
 
+    var geoSt = byId('dashGeoStatus');
+    var geoSub = byId('dashGeoSub');
+    if (geoSt) geoSt.textContent = geoHas ? '저장됨' : '비어 있음';
+    if (geoSub) geoSub.textContent = geoHas
+      ? (((geoState.brand || '').trim() || '브랜드 미입력') + ' · ' + geoFormatShort(geoState.format) + ' · 링크 ' + geoLinkCount() + '개')
+      : 'GEO 홈페이지에서 4개 파일 만들기';
+
     var box = byId('dashRecent');
     if (!box) return;
     box.innerHTML = '';
@@ -1193,7 +2039,8 @@
       { k: '✨ 한마디 제너레이터', p: ((genState.biz || '').trim() || '우리 가게') + ' · ' + genState.sel.who + ' · ' + genState.sel.thing + ' · ' + genState.sel.tone, s: genHas ? '작성됨' : '기본값', live: genHas, view: 'gen' },
       { k: '📝 블로그', p: blogHas ? ((blogState.title || '').trim() || (blogState.body || '').trim().slice(0, 48)) : '아직 비어 있음', s: blogHas ? '저장됨' : '비어 있음', live: blogHas, view: 'blog' },
       { k: '🃏 카드뉴스', p: (cardState.slides[0].text || '').trim() || '아직 비어 있음', s: cardHas ? '저장됨' : '기본 슬라이드', live: cardHas, view: 'card' },
-      { k: '🎬 쇼츠 3문장', p: (shortsState.lines[0] || '').trim() || '기본 3문장', s: shortsHas ? '이어받음' : '기본 3문장', live: shortsHas, view: 'shorts' }
+      { k: '🎬 쇼츠 3문장', p: (shortsState.lines[0] || '').trim() || '기본 3문장', s: shortsHas ? '이어받음' : '기본 3문장', live: shortsHas, view: 'shorts' },
+      { k: '🌐 GEO 홈페이지', p: geoHas ? (((geoState.brand || '').trim() || '브랜드 미입력') + ' · ' + geoFormatShort(geoState.format) + ' · 링크 ' + geoLinkCount() + '개') : '아직 비어 있음', s: geoHas ? '저장됨' : '비어 있음', live: geoHas, view: 'geo' }
     ];
     rows.forEach(function (r) {
       var row = document.createElement('div');
@@ -1246,5 +2093,6 @@
   resetAccForm();
   renderAccounts();
   renderBlogAccount();
+  initGeo();
   showView('home', { scrollTop: false });
 })();
