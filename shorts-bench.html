@@ -303,6 +303,37 @@ input[type=file]{font-size:12.5px;width:100%}
   .nathead .btn{width:100%}
 }
 
+/* ── 뮤즈 실사 컷 포함 요청 (2026-12-29) ── */
+.musebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0}
+.musebtn{background:var(--brand-soft);border-color:#c7cdf5;color:var(--brand);font-weight:800;font-size:13.5px;padding:9px 14px;border-radius:11px;white-space:normal;text-align:left}
+.musebtn:hover{background:#e4e7ff;border-color:#a5aff2}
+.museout{margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid #c7d2fe;background:#f5f3ff;color:#3730a3;font-size:12.5px;font-weight:800;line-height:1.55}
+.museout .ms-sub{display:block;margin-top:3px;font-weight:600;color:#4b5563;font-size:11.5px;line-height:1.5}
+.musehist{margin:12px 0 0;overflow:hidden}
+.musehist>summary{cursor:pointer;font-weight:800;font-size:13px;padding:11px 15px;display:flex;align-items:center;gap:7px;list-style:none}
+.musehist>summary::-webkit-details-marker{display:none}
+.musehist>summary .mh-arrow{margin-left:auto;font-size:11.5px;color:var(--sub);font-weight:700}
+.musehist>summary .mh-arrow::after{content:'펼치기 ▾'}
+.musehist[open]>summary .mh-arrow::after{content:'접기 ▴'}
+.musehist[open]>summary{border-bottom:1px solid var(--line)}
+.mhist-body{padding:10px 13px 13px}
+.mhist-empty{font-size:12.5px;color:var(--sub);padding:2px 2px}
+.mitem{border:1px solid var(--line2);border-radius:12px;background:#fafbfe;padding:9px 11px;margin-top:8px;min-width:0}
+.mitem:first-child{margin-top:0}
+.mitem-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.mitem-id{font-size:12.5px;font-weight:800;color:var(--ink);font-family:var(--mono)}
+.mbadge{font-size:10.5px;font-weight:800;padding:1px 8px;border-radius:999px;background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber);white-space:nowrap}
+.mfmt{font-size:10.5px;font-weight:800;padding:1px 8px;border-radius:999px;background:var(--brand-soft);color:#3730a3;white-space:nowrap}
+.mtime{font-size:11px;color:var(--sub);white-space:nowrap}
+.mtopic{font-size:12.5px;color:var(--ink2);font-weight:700;min-width:0;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mitem-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.mdetail{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;font-size:12px;color:var(--ink2);line-height:1.55}
+.mdetail dl{display:grid;grid-template-columns:66px 1fr;gap:3px 8px;margin:0 0 8px}
+.mdetail dt{font-weight:800;color:var(--sub);font-size:11.5px}
+.mdetail dd{margin:0;min-width:0;word-break:break-word}
+.mdetail h5{margin:6px 0 2px;font-size:11.5px;color:var(--sub);font-weight:800}
+.mdetail .mpre{margin:4px 0 8px;padding:8px 10px;border-radius:10px;background:#fff;border:1px solid var(--line2);font-family:inherit;font-size:11.5px;line-height:1.55;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;max-height:180px;overflow:auto}
+
 </style>
 </head>
 <body>
@@ -543,13 +574,17 @@ input[type=file]{font-size:12.5px;width:100%}
             <option value="ko-KR-SunHiNeural">선히 — 여성</option>
           </select>
         </div>
+        <div class="cfgrow" id="cfgMuseRow">
+          <label for="cfgMuseWebhook">뮤즈 웹훅 (선택)</label>
+          <input type="url" id="cfgMuseWebhook" placeholder="Google Apps Script / 시트 웹훅 /exec URL — 비워 두면 로컬 저장만" autocomplete="off" spellcheck="false">
+        </div>
         <div class="cfgrow">
           <button type="button" class="btn small primary" id="cfgSave">저장</button>
           <button type="button" class="btn small" id="cfgTest">연결 확인</button>
           <button type="button" class="btn small ghost" id="cfgClear">지우기</button>
           <span class="cfgstate" id="cfgTestOut"></span>
         </div>
-        <p class="cfghelp">렌더 키는 <b>이 브라우저(localStorage)에만</b> 저장되고 공개 페이지·GitHub에는 절대 들어가지 않습니다. 렌더 키는 사무실 PC의 <code>C:\pickle-bridge\render-key.txt</code> 값이며 마스터 브릿지 토큰과 달리 <b>영상 렌더 전용</b>입니다. 중계(GAS) 방식은 키를 Apps Script 스크립트 속성에만 두고 페이지에는 입력하지 않습니다.</p>
+        <p class="cfghelp">렌더 키는 <b>이 브라우저(localStorage)에만</b> 저장되고 공개 페이지·GitHub에는 절대 들어가지 않습니다. 렌더 키는 사무실 PC의 <code>C:\pickle-bridge\render-key.txt</code> 값이며 마스터 브릿지 토큰과 달리 <b>영상 렌더 전용</b>입니다. 중계(GAS) 방식은 키를 Apps Script 스크립트 속성에만 두고 페이지에는 입력하지 않습니다. 뮤즈 웹훅은 선택 — 넣어 두면 <b>[🎬 뮤즈 실사 컷 포함 요청]</b>을 누를 때 시트·Apps Script로도 함께 전송합니다.</p>
       </div>
     </details>
 
@@ -557,6 +592,13 @@ input[type=file]{font-size:12.5px;width:100%}
       <div class="rhead">
         <button class="btn big primary" id="renderBtn" disabled>PC 0원 영상 제작 시작</button>
         <span class="rtoken">토큰 거의 0원 (PC FFmpeg · faster-whisper · edge-tts)</span>
+      </div>
+      <div class="musebar">
+        <button type="button" class="btn musebtn" id="museReqBtn">🎬 뮤즈 실사 컷 포함 요청</button>
+      </div>
+      <div class="museout" id="museStatus" hidden role="status" aria-live="polite">
+        <div id="museStatusMain"></div>
+        <div class="ms-sub" id="museStatusSub"></div>
       </div>
       <p class="rnote" id="renderNote">① 인기 쇼츠에서 쇼츠를 고르면 버튼이 켜집니다.</p>
       <div class="rdisabled" id="renderDisabled" hidden></div>
@@ -589,6 +631,13 @@ input[type=file]{font-size:12.5px;width:100%}
         </div>
       </div>
     </div>
+
+    <details class="card musehist" id="museHist">
+      <summary>내 뮤즈 요청 내역 <span class="count" id="museHistCount">0</span><span class="mh-arrow" aria-hidden="true"></span></summary>
+      <div class="mhist-body">
+        <div id="museHistList"></div>
+      </div>
+    </details>
 
     <nav class="stepnav" aria-label="단계 이동">
       <button type="button" class="btn step-prev" data-nav="prev" data-to="3">← 이전 단계</button>
@@ -1583,11 +1632,17 @@ function loadRenderCfg(){
   $('#cfgKey').value = renderCfg.key || '';
   $('#cfgRelay').value = renderCfg.relay || '';
   $('#cfgTts').value = renderCfg.ttsVoice || 'ko-KR-HyunsuMultilingualNeural';
+  try { var wh = localStorage.getItem(MUSE_WH_KEY) || ''; if ($('#cfgMuseWebhook')) $('#cfgMuseWebhook').value = wh; } catch(e){}
   syncCfgUI();
 }
 function saveRenderCfg(){
   renderCfg = readCfgFromInputs();
   try { localStorage.setItem(CFG_KEY, JSON.stringify(renderCfg)); } catch(e){}
+  var whEl = $('#cfgMuseWebhook');
+  if (whEl){
+    var whv = String(whEl.value || '').trim();
+    try { if (whv) localStorage.setItem(MUSE_WH_KEY, whv); else localStorage.removeItem(MUSE_WH_KEY); } catch(e){}
+  }
   syncCfgUI(); renderGate();
   toast('PC 렌더 연결 설정을 저장했어요 (이 브라우저에만).');
 }
@@ -1647,6 +1702,8 @@ $('#cfgClear').addEventListener('click', function(){
   renderCfg = {mode:'direct', bridge:DEFAULT_BRIDGE, key:'', relay:'', ttsVoice:'ko-KR-HyunsuMultilingualNeural'};
   $('#cfgMode').value = 'direct'; $('#cfgBridge').value = DEFAULT_BRIDGE; $('#cfgKey').value = ''; $('#cfgRelay').value = '';
   $('#cfgTts').value = renderCfg.ttsVoice; $('#cfgTestOut').textContent = ''; $('#cfgTestOut').className = 'cfgstate';
+  try { localStorage.removeItem(MUSE_WH_KEY); } catch(e){}
+  if ($('#cfgMuseWebhook')) $('#cfgMuseWebhook').value = '';
   syncCfgUI(); renderGate(); toast('렌더 연결 설정을 지웠어요.');
 });
 $('#cfgMode').addEventListener('change', function(){
@@ -1915,6 +1972,257 @@ function runRender(){
 
 renderBtn.addEventListener('click', runRender);
 
+/* ================= 5. 뮤즈 실사 컷 포함 요청 (2026-12-29) ================= */
+var MUSE_KEY = 'sb_muse_queue_v1';
+var MUSE_WH_KEY = 'sb_muse_webhook_url';
+var MUSE_MAX = 20;
+var museQueue = [];
+var museOpen = {};
+
+function loadMuseQueue(){
+  try {
+    var raw = localStorage.getItem(MUSE_KEY);
+    var arr = raw ? JSON.parse(raw) : [];
+    museQueue = Array.isArray(arr) ? arr.filter(function(x){ return x && x.requestId; }) : [];
+  } catch(e){ museQueue = []; }
+  if (museQueue.length > MUSE_MAX) museQueue = museQueue.slice(0, MUSE_MAX);
+}
+function saveMuseQueue(){
+  try { localStorage.setItem(MUSE_KEY, JSON.stringify(museQueue)); return true; }
+  catch(e){ return false; }
+}
+function museWebhookUrl(){
+  var inp = $('#cfgMuseWebhook');
+  var v = inp ? String(inp.value || '').trim() : '';
+  if (!v){ try { v = String(localStorage.getItem(MUSE_WH_KEY) || '').trim(); } catch(e){} }
+  return /^https?:\/\//i.test(v) ? v : '';
+}
+function ttsShortName(id){
+  id = id || 'ko-KR-HyunsuMultilingualNeural';
+  var sel = $('#cfgTts');
+  var opt = sel ? $all('option', sel).filter(function(o){ return o.value === id; })[0] : null;
+  var nm = opt ? String(opt.textContent || '').split('—')[0].trim() : '';
+  return (nm || 'TTS') + ' (' + id + ')';
+}
+function currentVoiceInfo(){
+  var v = activeVoice();
+  if (v){
+    if (v.kind === 'sample') return {mode:'sample', label:'샘플 목소리 (PC에서 edge-tts로 대체)'};
+    return {mode:'audio', label:'내 목소리 · ' + v.name};
+  }
+  return {mode:'tts', label:'edge-tts · ' + ttsShortName(renderCfg.ttsVoice)};
+}
+function currentBgmInfo(){
+  var sel = $('#bgmMode');
+  var mv = sel ? sel.value : 'auto';
+  if (mv === 'none') return {category:'none', label:'없음'};
+  if (mv === 'auto'){
+    var s = byId(state.selectedId);
+    if (s){
+      var m = autoMatchBgm(s, (($('#topicInput') && $('#topicInput').value) || '').trim());
+      return {category:m.category, label:m.label};
+    }
+    return {category:'auto', label:'자동 (쇼츠 분위기로 매칭)'};
+  }
+  return {category:mv, label:BGM_LABEL[mv] || mv};
+}
+function currentFormatLabel(){
+  var r = naturalRules || NAT_FALLBACK;
+  var f = (r.formats && r.formats[state.format]) || null;
+  return (f && f.label) || (state.format === 'long' ? '롱폼 16:9' : '숏폼 9:16');
+}
+function makeMuseId(){
+  var d = new Date();
+  function p(n){ return String(n).padStart(2, '0'); }
+  var base = 'M' + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  var used = {};
+  museQueue.forEach(function(x){ used[x.requestId] = 1; });
+  var id;
+  do { id = base + '-' + (Math.floor(Math.random() * 90) + 10); } while (used[id]);
+  return id;
+}
+function fmtMuseTime(iso){
+  var d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d.getTime())) return '';
+  function p(n){ return String(n).padStart(2, '0'); }
+  return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function buildMuseRequest(whUrl){
+  var s = byId(state.selectedId);
+  var topic = (($('#topicInput') && $('#topicInput').value) || '').trim();
+  var nat = ($('#natPrompt') && $('#natPrompt').textContent) || '';
+  var bgm = currentBgmInfo();
+  var voc = currentVoiceInfo();
+  return {
+    requestId: makeMuseId(),
+    status: '대기 중',
+    createdAt: new Date().toISOString(),
+    format: state.format,
+    formatLabel: currentFormatLabel(),
+    topic: topic,
+    natPrompt: nat,
+    script: state.lastScript || '',
+    bgmCategory: bgm.category,
+    bgmLabel: bgm.label,
+    voiceMode: voc.mode,
+    voiceLabel: voc.label,
+    refShortId: s ? s.id : '',
+    refShortTitle: s ? s.title : '',
+    webhook: whUrl ? 'pending' : 'none'
+  };
+}
+function buildMuseRequestText(it){
+  var out = [];
+  out.push('🎬 [뮤즈 실사 컷 포함 요청] #' + it.requestId);
+  out.push('포맷: ' + it.formatLabel + ' · 주제: ' + (it.topic || '(미입력)'));
+  out.push('BGM: ' + (it.bgmLabel || '-') + ' (' + (it.bgmCategory || '-') + ') · 목소리: ' + (it.voiceLabel || '-'));
+  if (it.refShortTitle) out.push('벤치마크 쇼츠: ' + it.refShortTitle + (it.refShortId ? ' (' + it.refShortId + ')' : ''));
+  out.push('요청 시각: ' + fmtMuseTime(it.createdAt));
+  out.push('');
+  out.push('[자연촬영 프롬프트 · 4팁]');
+  out.push(it.natPrompt || '(없음)');
+  out.push('');
+  out.push('[대본]');
+  out.push(it.script || '(대본 없음 — ② 구조 분석에서 주제 입력 후 [내 주제로 대본 적용] 필요)');
+  return out.join('\n');
+}
+function copyMuseText(txt, onOk, onFail){
+  function ok(){ if (onOk) onOk(); }
+  function fb(){
+    var ta = document.createElement('textarea');
+    ta.value = txt; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { ta.setSelectionRange(0, txt.length); } catch(e){}
+    var done = false;
+    try { done = document.execCommand('copy'); } catch(err){ done = false; }
+    document.body.removeChild(ta);
+    if (done) ok(); else if (onFail) onFail();
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fb);
+  else fb();
+}
+function museWebhookNote(it){
+  if (it.webhook === 'pending') return '시트 웹훅 전송 중…';
+  if (it.webhook === 'sent') return '시트 웹훅 전송 요청됨';
+  if (it.webhook === 'failed') return '시트 웹훅 전송 실패 — 로컬 저장만';
+  return '시트 웹훅 미설정 — 로컬 저장만';
+}
+var museStatusEl = $('#museStatus'), museStatusMain = $('#museStatusMain'), museStatusSub = $('#museStatusSub');
+function showMuseStatus(rid, subText){
+  if (!museStatusEl) return;
+  museStatusMain.textContent = '요청 담김 (#' + rid + ') · 피클에게 "뮤즈 요청 눌렀어!" 한 마디면 바로 착수 (시트 웹훅 연결 시 5분 자동 감시)';
+  museStatusSub.textContent = subText || '';
+  museStatusEl.hidden = false;
+}
+function renderMuseHistory(){
+  var cnt = $('#museHistCount'), list = $('#museHistList');
+  if (cnt) cnt.textContent = String(museQueue.length);
+  if (!list) return;
+  if (!museQueue.length){
+    list.innerHTML = '<div class="mhist-empty">아직 담긴 뮤즈 요청이 없어요. [🎬 뮤즈 실사 컷 포함 요청]을 누르면 여기에 쌓입니다.</div>';
+    return;
+  }
+  list.innerHTML = museQueue.map(function(it){
+    var open = !!museOpen[it.requestId];
+    var h = '';
+    h += '<div class="mitem" data-rid="' + esc(it.requestId) + '">';
+    h +=   '<div class="mitem-top">';
+    h +=     '<span class="mitem-id">#' + esc(it.requestId) + '</span>';
+    h +=     '<span class="mbadge">' + esc(it.status || '대기 중') + '</span>';
+    h +=     '<span class="mfmt">' + esc(it.formatLabel || (it.format === 'long' ? '롱폼 16:9' : '숏폼 9:16')) + '</span>';
+    h +=     '<span class="mtime">' + esc(fmtMuseTime(it.createdAt)) + '</span>';
+    h +=   '</div>';
+    h +=   '<div class="mtopic">' + (it.topic ? esc(it.topic) : '(주제 미입력)') + '</div>';
+    h +=   '<div class="mitem-acts">';
+    h +=     '<button type="button" class="btn small" data-mact="toggle" aria-expanded="' + (open ? 'true' : 'false') + '">' + (open ? '접기' : '확인') + '</button>';
+    h +=     '<button type="button" class="btn small" data-mact="copy">재복사</button>';
+    h +=     '<button type="button" class="btn small ghost" data-mact="del">삭제</button>';
+    h +=   '</div>';
+    h +=   '<div class="mdetail"' + (open ? '' : ' hidden') + '>';
+    h +=     '<dl>';
+    h +=       '<dt>포맷</dt><dd>' + esc(it.formatLabel || '-') + '</dd>';
+    h +=       '<dt>주제</dt><dd>' + (it.topic ? esc(it.topic) : '(미입력)') + '</dd>';
+    h +=       '<dt>BGM</dt><dd>' + esc((it.bgmLabel || '-') + ' (' + (it.bgmCategory || '-') + ')') + '</dd>';
+    h +=       '<dt>목소리</dt><dd>' + esc(it.voiceLabel || it.voiceMode || '-') + '</dd>';
+    h +=       '<dt>기준 쇼츠</dt><dd>' + (it.refShortTitle ? esc(it.refShortTitle) : '-') + '</dd>';
+    h +=       '<dt>웹훅</dt><dd>' + esc(museWebhookNote(it)) + '</dd>';
+    h +=     '</dl>';
+    h +=     '<h5>자연촬영 프롬프트 (4팁)</h5>';
+    h +=     '<pre class="mpre">' + esc(it.natPrompt || '(없음)') + '</pre>';
+    h +=     '<h5>대본</h5>';
+    h +=     '<pre class="mpre">' + esc(it.script || '(대본 없음)') + '</pre>';
+    h +=   '</div>';
+    h += '</div>';
+    return h;
+  }).join('');
+}
+function sendMuseRequest(){
+  var wh = museWebhookUrl();
+  var item = buildMuseRequest(wh);
+  museQueue.unshift(item);
+  if (museQueue.length > MUSE_MAX) museQueue = museQueue.slice(0, MUSE_MAX);
+  if (!saveMuseQueue()){
+    museQueue = museQueue.filter(function(x){ return x.requestId !== item.requestId; });
+    toast('저장 공간이 부족해 요청을 담지 못했어요.');
+    return;
+  }
+  renderMuseHistory();
+  var txt = buildMuseRequestText(item);
+  var copyState = 'pending';
+  function setSub(){
+    var a = copyState === 'ok' ? '요약 요청 텍스트 클립보드 복사됨'
+      : copyState === 'fail' ? '클립보드 복사는 막혔어요 — 내 뮤즈 요청 내역에서 [재복사]를 눌러 주세요'
+      : '요약 요청 텍스트 복사 중…';
+    showMuseStatus(item.requestId, a + ' · ' + museWebhookNote(item));
+  }
+  setSub();
+  copyMuseText(txt,
+    function(){ copyState = 'ok'; setSub(); },
+    function(){ copyState = 'fail'; setSub(); });
+  if (wh){
+    fetch(wh, {
+      method: 'POST',
+      headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: JSON.stringify({action: 'muse_request', request: item, text: txt})
+    }).then(function(r){
+      return r.text().then(function(t){
+        var ok = r.ok;
+        try { var j = JSON.parse(t); if (j && j.ok === false) ok = false; } catch(e){}
+        item.webhook = ok ? 'sent' : 'failed';
+        saveMuseQueue(); renderMuseHistory(); setSub();
+      });
+    }).catch(function(){
+      item.webhook = 'failed';
+      saveMuseQueue(); renderMuseHistory(); setSub();
+    });
+  }
+}
+$('#museReqBtn').addEventListener('click', sendMuseRequest);
+(function(){
+  var hl = $('#museHistList'); if (!hl) return;
+  hl.addEventListener('click', function(e){
+    var btn = e.target.closest('button[data-mact]'); if (!btn) return;
+    var wrap = btn.closest('.mitem'); if (!wrap) return;
+    var rid = wrap.getAttribute('data-rid');
+    var it = museQueue.filter(function(x){ return x.requestId === rid; })[0]; if (!it) return;
+    var act = btn.getAttribute('data-mact');
+    if (act === 'toggle'){
+      museOpen[rid] = !museOpen[rid];
+      renderMuseHistory();
+    } else if (act === 'copy'){
+      copyMuseText(buildMuseRequestText(it),
+        function(){ toast('요청 텍스트를 다시 복사했어요 (# ' + rid + ')'); },
+        function(){ toast('복사에 실패했어요 — 브라우저 권한을 확인해 주세요.'); });
+    } else if (act === 'del'){
+      museQueue = museQueue.filter(function(x){ return x.requestId !== rid; });
+      delete museOpen[rid];
+      saveMuseQueue(); renderMuseHistory();
+      toast('뮤즈 요청 #' + rid + ' 삭제했어요.');
+    }
+  });
+})();
+
 /* ================= 시작 ================= */
 loadVoices();
 renderTabs();
@@ -1923,6 +2231,8 @@ renderVoices();
 applyFormatText();
 renderAnalysis();
 loadRenderCfg();
+loadMuseQueue();
+renderMuseHistory();
 renderGate();
 loadNaturalRules();
 setStage(1, {keepScroll: true});
