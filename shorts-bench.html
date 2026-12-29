@@ -15,6 +15,7 @@
   --green:#059669; --green-bg:#ecfdf5; --green-line:#a7f3d0;
   --amber:#b45309; --amber-bg:#fffbeb; --amber-line:#fde68a;
   --red:#dc2626; --red-bg:#fef2f2; --red-line:#fecaca;
+  --gold:#854d0e; --gold-bg:#fef9c3; --gold-line:#facc15; --gold-solid:#fde047;
   --radius:18px; --shadow:0 1px 2px rgba(15,23,42,.04), 0 8px 24px -12px rgba(15,23,42,.14);
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono CJK KR",monospace;
 }
@@ -69,7 +70,7 @@ a{color:inherit}
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:#fff;white-space:nowrap}
 .chip.green{background:var(--green-bg);border-color:var(--green-line);color:var(--green)}
 .chip.yellow{background:var(--amber-bg);border-color:var(--amber-line);color:var(--amber)}
-.chip.red{background:var(--red-bg);border-color:var(--red-line);color:var(--red)}
+.chip.muse{background:var(--gold-solid);border-color:#eab308;color:#713f12}
 .chip-note{margin-left:auto;font-size:11.5px;color:var(--sub)}
 
 /* 카드 (다이어트) */
@@ -89,7 +90,7 @@ a{color:inherit}
 .badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;background:#fff;border:1px solid var(--line2);white-space:nowrap;flex:0 0 auto}
 .fit.green .badge{background:var(--green-bg);border-color:var(--green-line);color:var(--green)}
 .fit.yellow .badge{background:var(--amber-bg);border-color:var(--amber-line);color:var(--amber)}
-.fit.red .badge{background:var(--red-bg);border-color:var(--red-line);color:var(--red)}
+.fit.muse .badge{background:var(--gold-solid);border-color:#eab308;color:#713f12}
 .one{font-size:12.5px;line-height:1.4;color:#374151;min-width:0}
 .scard-foot{display:flex;align-items:center;justify-content:flex-end;margin-top:auto;padding-top:2px}
 .pick-btn{margin-left:auto}
@@ -128,8 +129,8 @@ a{color:inherit}
 .sel-head .sh-meta{font-size:12.5px;color:var(--sub);margin-top:4px}
 .sel-head .sh-acts{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 .sel-head .sel-reason{font-size:12.5px;line-height:1.45;color:#374151;min-width:0}
-.redwarn{margin-top:10px;padding:11px 14px;border-radius:13px;background:var(--red-bg);border:1px solid var(--red-line);color:#7f1d1d;font-size:13px}
-.redwarn b{color:#991b1b}
+.redwarn{margin-top:10px;padding:11px 14px;border-radius:13px;background:var(--gold-bg);border:1px solid var(--gold-line);color:#713f12;font-size:13px}
+.redwarn b{color:var(--gold)}
 .acards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:10px}
 .acard{padding:13px 14px 12px;min-width:0}
 .acard .anum{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;background:var(--brand-soft);color:#3730a3;font-weight:800;font-size:12px;margin-bottom:7px}
@@ -189,8 +190,9 @@ input[type=file]{font-size:12.5px;width:100%}
 .rhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .rnote{font-size:12.5px;color:var(--sub);margin:10px 0 0}
 .rnote b{color:#0e7490}
-.rdisabled{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--red-bg);border:1px solid var(--red-line);color:#7f1d1d;font-size:13.5px}
-.rdisabled b{color:#991b1b}
+.rnote.muse{color:var(--gold);font-weight:800;font-size:13.5px}
+.rdisabled{margin-top:8px;padding:10px 13px;border-radius:12px;background:var(--gold-bg);border:1px solid var(--gold-line);color:#713f12;font-size:12.5px;font-weight:600}
+.rdisabled b{color:var(--gold)}
 .rsteps{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
 .rstep{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:#fafbfe;font-size:13.5px;color:var(--sub)}
 .rstep .sic{width:24px;height:24px;border-radius:50%;border:2px solid #cbd5e1;display:grid;place-items:center;font-size:12px;font-weight:800;flex:0 0 24px;color:#94a3b8}
@@ -314,6 +316,8 @@ input[type=file]{font-size:12.5px;width:100%}
 .musebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0}
 .musebtn{background:var(--brand-soft);border-color:#c7cdf5;color:var(--brand);font-weight:800;font-size:13.5px;padding:9px 14px;border-radius:11px;white-space:normal;text-align:left}
 .musebtn:hover{background:#e4e7ff;border-color:#a5aff2}
+.musebtn.next{background:var(--gold-solid);border-color:#eab308;color:#713f12}
+.musebtn.next:hover{background:#facc15;border-color:#ca8a04}
 .museout{margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid #c7d2fe;background:#f5f3ff;color:#3730a3;font-size:12.5px;font-weight:800;line-height:1.55}
 .museout .ms-sub{display:block;margin-top:3px;font-weight:600;color:#4b5563;font-size:11.5px;line-height:1.5}
 .musehist{margin:12px 0 0;overflow:hidden}
@@ -566,6 +570,7 @@ input[type=file]{font-size:12.5px;width:100%}
       <div class="rhead">
         <button class="btn big primary" id="renderBtn" disabled>PC 0원 영상 제작 시작</button>
       </div>
+      <p class="rnote" id="renderNote">①에서 쇼츠를 고르세요</p>
       <div class="musebar">
         <button type="button" class="btn musebtn" id="museReqBtn">🎬 뮤즈 실사 컷 포함 요청</button>
       </div>
@@ -573,7 +578,6 @@ input[type=file]{font-size:12.5px;width:100%}
         <div id="museStatusMain"></div>
         <div class="ms-sub" id="museStatusSub"></div>
       </div>
-      <p class="rnote" id="renderNote">①에서 쇼츠를 고르세요</p>
       <div class="rdisabled" id="renderDisabled" hidden></div>
 
       <div class="bgmrow">
@@ -640,7 +644,7 @@ var CATS = [
 var BADGE = {
   green:{label:'0원 제작 추천', cls:'green'},
   yellow:{label:'구조만 참고', cls:'yellow'},
-  red:{label:'직접 촬영 필요', cls:'red'}
+  red:{label:'뮤즈 작업', cls:'muse'}
 };
 
 var SHORTS = [
@@ -673,7 +677,7 @@ var SHORTS = [
    tpl:{hook:'"상위 0.1%만 아는 {t} 미친 사용법"', flow:['① 평범한 사람은 {t}를 이렇게 합니다','② 상위 0.1%는 이 순서로 합니다','③ 차이를 만드는 결정적 한 가지'], twist:'"평범 vs 상위 0.1% — 갈리는 건 딱 한 줄입니다"', cta:'"저장하고 {t} 할 때 이 순서대로 해보세요"'}},
 
   {id:'38nDwQ0XwqY', cat:'ai', title:'어느 쪽이 AI가 만든 냉면🍜 일까요? 맞혀보세요! 🤯 | 필모라14 Wondershare Filmora', channel:'Wondershare Filmora 영상편집', views:'422만회', age:'1년 전', badge:'red',
-   reason:'실사 음식 클로즈업 + AI 이미지 비교가 핵심 → 직접 촬영 필요',
+   reason:'실사 음식 클로즈업 + AI 이미지 비교가 핵심 → 뮤즈 실사 컷 필요',
    hook:'"어느 쪽이 AI가 만든 냉면일까요?" 질문 + 실제 같은 냉면 클로즈업 두 장을 나란히 놓아 바로 맞혀보게 만듭니다.',
    a:{hook:'"어느 쪽이 AI가 만든 냉면일까요?" 질문과 함께 실제 같은 냉면 클로즈업 두 장을 나란히 놓아 보자마자 맞혀보게 만듭니다.',
       flow:'두 영상을 번갈아 보여주며 면발·물방울 같은 단서를 하나씩 짚습니다.',
@@ -683,7 +687,7 @@ var SHORTS = [
 
   /* ---------- 쇼핑 · 리뷰 ---------- */
   {id:'bldxIpTFGEc', cat:'shopping', title:'이거 쓰고 칼질 안 해요.. 요리 시간 확 아껴주는 주방꿀템🍯', channel:'판다홈', views:'1461만회', age:'8일 전', badge:'red',
-   reason:'채칼로 직접 써는 손 클로즈업이 핵심 → 제품 사용 장면 직접 촬영 필요',
+   reason:'채칼로 직접 써는 손 클로즈업이 핵심 → 제품 사용 장면 뮤즈 실사 컷 필요',
    hook:'"이제 요리할 때 칼 쓰지 마세요" 금지형 문장 + 채칼로 채소가 순식간에 썰리는 손 클로즈업.',
    a:{hook:'"이제 요리할 때 칼 쓰지 마세요"라는 금지형 문장과, 채칼로 채소가 순식간에 썰리는 손 클로즈업을 동시에 보여줍니다.',
       flow:'채칼 사용 장면을 계속 보여주며 "이거 하나면 칼질 끝"이라는 효익을 반복합니다.',
@@ -720,7 +724,7 @@ var SHORTS = [
 
   /* ---------- 스포츠 · 건강 ---------- */
   {id:'c94GU4DEkYs', cat:'sports', title:'요즘 너무 핫한 이운동 100번 채우기 도전?! #흥둥이홈트 #다이어트댄스 #흥둥이 #홈트', channel:'흥둥이', views:'2254만회', age:'3년 전', badge:'red',
-   reason:'두 명이 전신으로 따라 하는 홈트 실사 → 동작 촬영이 꼭 필요',
+   reason:'두 명이 전신으로 따라 하는 홈트 실사 → 동작 뮤즈 실사 컷 필요',
    hook:'"100번 도전?!" 숫자 도전 + "총 10분 만에 120kcal 소모"라는 결과를 한 화면에 박아 넣습니다.',
    a:{hook:'"100번 도전?!"이라는 숫자 도전과 "총 10분 만에 120kcal 소모"라는 결과를 첫 화면에 박아 넣습니다.',
       flow:'두 명이 동작을 반복하며 세트를 숫자로 세어 주어 따라 하게 만듭니다.',
@@ -747,7 +751,7 @@ var SHORTS = [
    tpl:{hook:'"{t}, 식사 후 10분만 이렇게 하면"', flow:['① {t}에 대한 흔한 오해 한 가지','② 전문가가 말하는 실제 이유','③ 언제·어떻게 — 구체 방법'], twist:'"지금 당장 해야 하는 단 하나의 행동"', cta:'"저장해 두고 오늘 식사 후에 해보세요"'}},
 
   {id:'OQEtZuluayU', cat:'sports', title:'당뇨인 주목! 운동하면 왜 혈당이 낮아질까?', channel:'고대병원', views:'308만회', age:'2년 전', badge:'red',
-   reason:'3D 의학 애니메이션(CG) 중심 → 0원 조합 부적합, 고급 CG 필요',
+   reason:'3D 의학 애니메이션(CG) 중심 → 뮤즈 작업 필요 (고급 CG)',
    hook:'"운동할 때 혈당 낮아지는 원리" 타이틀 + 3D 장기 애니메이션으로 "몸속에서 무슨 일이?" 궁금증을 자극합니다.',
    a:{hook:'"운동할 때 혈당 낮아지는 원리" 타이틀과 3D 장기 애니메이션으로 "몸속에서 무슨 일이?"라는 궁금증을 자극합니다.',
       flow:'근육과 혈관 애니메이션을 따라가며 포도당이 어떻게 쓰이는지 설명합니다.',
@@ -775,7 +779,7 @@ var SHORTS = [
    tpl:{hook:'"{t} 1위는 뭘까요?"', flow:['① 후보 1 — 가장 흔한 답','② 후보 2 — 의외의 답','③ 후보 3 — 반전'], twist:'"1위는 바로… 의외의 답"', cta:'"여러분 맞혔나요? 댓글로 남겨 주세요"'}},
 
   {id:'8Om-2rgzBJU', cat:'love', title:'썸과 연애의 차이', channel:'유히로 Yuhiro', views:'272만회', age:'4년 전', badge:'red',
-   reason:'인물 감정 연기 상황극 → 배우 표정 연기 직접 촬영 필요',
+   reason:'인물 감정 연기 상황극 → 배우 표정 연기 뮤즈 실사 컷 필요',
    hook:'"썸탈 때" 상황 자막 + 전화 통화하는 여성의 표정 연기 클로즈업으로 공감 상황을 바로 그립니다.',
    a:{hook:'"썸탈 때" 상황 자막과 전화 통화하는 여성의 표정 연기 클로즈업으로 공감 상황을 바로 그립니다.',
       flow:'"썸일 때 이러면 → 연애일 때는 이렇다"를 상황극 컷으로 대비시킵니다.',
@@ -798,24 +802,24 @@ var SHORTS = [
 BADGE = {
   green:{label:'0원 제작 추천', short:'🟢 추천', cls:'green'},
   yellow:{label:'구조만 참고', short:'🟡 구조만', cls:'yellow'},
-  red:{label:'직접 촬영 필요', short:'🔴 직접촬영', cls:'red'}
+  red:{label:'뮤즈 작업', short:'🟡 뮤즈 작업', cls:'muse'}
 };
 var SHORT_UI = {
   vjnjhcCw7ak:{t:'자청이 무료 공개한 GPT 명령어', o:'자청 클립만 스틸컷으로 교체'},
   fevn01oGy8o:{t:'챗GPT 200% 활용 방법', o:'원형 PiP 해설로 그대로 가능'},
   TIr6_Bo8zfg:{t:'상위 0.1%의 챗GPT 사용법', o:'검정 배경 + 자막 카드로 가능'},
-  '38nDwQ0XwqY':{t:'AI가 만든 냉면 찾기 퀴즈', o:'실사 냉면 클로즈업 → 직접 촬영'},
-  bldxIpTFGEc:{t:'칼질 끝내는 주방꿀템', o:'채칼 손 클로즈업 → 직접 촬영'},
+  '38nDwQ0XwqY':{t:'AI가 만든 냉면 찾기 퀴즈', o:'실사 냉면 클로즈업 → 뮤즈 실사 컷'},
+  bldxIpTFGEc:{t:'칼질 끝내는 주방꿀템', o:'채칼 손 클로즈업 → 뮤즈 실사 컷'},
   '-MKcbVZES1Q':{t:'다이소 추천 꿀템 Best 10', o:'제품 컷만 교체, 순위 리듬 재활용'},
   'L4Y90sbL-3A':{t:'만든 사람 취향 궁금한 생활용품', o:'말로 푸는 해설·자막형 → 가능'},
   q52CHVxKzlk:{t:'빨리 알았으면 좋을 주방꿀템 3', o:'실사 컷만 교체, 3가지 리듬 재활용'},
-  c94GU4DEkYs:{t:'100번 채우기 홈트 도전', o:'전신 홈트 실사 → 직접 촬영'},
+  c94GU4DEkYs:{t:'100번 채우기 홈트 도전', o:'전신 홈트 실사 → 뮤즈 실사 컷'},
   '7BTho47mph8':{t:'달리기 자세 포인트', o:'달리기 클립만 교체, 번호 자막 재활용'},
   _kAOMl7PTz4:{t:'식후 10분, 혈당 스파이크 잡기', o:'전문가 인용 해설 → 내 목소리로 가능'},
-  OQEtZuluayU:{t:'운동하면 혈당이 낮아지는 이유', o:'3D 의학 CG → 직접 촬영 필요'},
+  OQEtZuluayU:{t:'운동하면 혈당이 낮아지는 이유', o:'3D 의학 CG → 뮤즈 작업'},
   pllRUVR8YTM:{t:'이런 적 없으면 절대 썸 아님', o:'질문 체크리스트 → 자막+목소리 가능'},
   'inI6F-PNjGc':{t:'설레게 하는 호칭 1위', o:'순위 공개 퀴즈 → 큰 자막으로 가능'},
-  '8Om-2rgzBJU':{t:'썸과 연애의 차이', o:'감정 연기 상황극 → 직접 촬영'},
+  '8Om-2rgzBJU':{t:'썸과 연애의 차이', o:'감정 연기 상황극 → 뮤즈 실사 컷'},
   B0t_SdJOsiw:{t:'공감 순간들 랭킹 TOP5', o:'밈 클립만 교체, 랭킹 자막 재활용'}
 };
 SHORTS.forEach(function(s){
@@ -996,7 +1000,7 @@ function renderAnalysis(){
   var rw = $('#redWarn');
   if (s.badge === 'red'){
     rw.hidden = false;
-    rw.innerHTML = '<b>직접 촬영 권장</b> — ' + esc(s.reason) + ' · ④ 0원 렌더 버튼 비활성화';
+    rw.innerHTML = '<b>🟡 뮤즈 작업</b> — ' + esc(s.reason) + ' · ④ 0원 렌더에서 [🎬 뮤즈 실사 컷 포함 요청]으로 진행';
   } else {
     rw.hidden = true; rw.innerHTML = '';
   }
@@ -1689,7 +1693,7 @@ function updateRenderNote(){
   } else if (!s){
     renderNote.textContent = '①에서 쇼츠를 고르세요';
   } else if (s.badge === 'red'){
-    renderNote.textContent = '직접 촬영 항목 — 0원 제작 불가';
+    renderNote.textContent = '뮤즈 실사 컷 요청으로 진행';
   } else if (!isCfgReady()){
     renderNote.textContent = 'PC 렌더 연결 필요';
   } else if (!state.lastScript){
@@ -1697,6 +1701,7 @@ function updateRenderNote(){
   } else {
     renderNote.textContent = '준비됨';
   }
+  if (renderNote) renderNote.classList.toggle('muse', !!(s && s.badge === 'red' && state.format !== 'long'));
   updateBgmHint();
 }
 
@@ -1706,13 +1711,15 @@ function renderGate(){
   var long = state.format === 'long';
   var can = !!(s && !red) && !state.rendering && !long;
   renderBtn.disabled = !can;
+  var museBtn = $('#museReqBtn');
+  if (museBtn) museBtn.classList.toggle('next', !!(red && !long));
   if (long){
     renderBtn.textContent = state.rendering ? '사무실 PC가 렌더 중…' : '롱폼 16:9 렌더 준비 중';
     renderDisabled.hidden = true; renderDisabled.innerHTML = '';
   } else if (red){
     renderBtn.textContent = 'PC 0원 영상 제작 시작 (비활성화)';
     renderDisabled.hidden = false;
-    renderDisabled.innerHTML = '<b>직접 촬영 권장</b> — ' + esc(s.reason);
+    renderDisabled.innerHTML = '<b>🟡 뮤즈 작업 항목</b> — 진짜 먹방·발색·실물 증거는 직접 촬영 권장';
   } else {
     renderBtn.textContent = state.rendering ? '사무실 PC가 렌더 중…' : 'PC 0원 영상 제작 시작';
     renderDisabled.hidden = true; renderDisabled.innerHTML = '';
@@ -2050,7 +2057,7 @@ function museWebhookNote(it){
 var museStatusEl = $('#museStatus'), museStatusMain = $('#museStatusMain'), museStatusSub = $('#museStatusSub');
 function showMuseStatus(rid, subText){
   if (!museStatusEl) return;
-  museStatusMain.textContent = '요청 담김 (#' + rid + ') · "뮤즈 요청 눌렀어!"';
+  museStatusMain.textContent = '요청 접수됨 (#' + rid + ') · AI 비서에게 알려 주면 바로 진행';
   museStatusSub.textContent = subText || '';
   museStatusEl.hidden = false;
 }
