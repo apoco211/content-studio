@@ -553,8 +553,8 @@ input[type=file]{font-size:12.5px;width:100%}
           </select>
         </div>
         <div class="cfgrow" id="cfgMuseRow">
-          <label for="cfgMuseWebhook">뮤즈 웹훅 (선택)</label>
-          <input type="url" id="cfgMuseWebhook" placeholder="Google Apps Script / 시트 웹훅 /exec URL — 비워 두면 로컬 저장만" autocomplete="off" spellcheck="false">
+          <label for="cfgMuseWebhook">뮤즈 요청 시트 웹훅</label>
+          <input type="url" id="cfgMuseWebhook" placeholder="기본 시트 큐 내장 — 다른 /exec URL로 덮어쓰기 (비우고 저장하면 시트 전송 끔)" autocomplete="off" spellcheck="false">
         </div>
         <div class="cfgrow">
           <button type="button" class="btn small primary" id="cfgSave">저장</button>
@@ -1586,7 +1586,9 @@ function loadRenderCfg(){
   $('#cfgKey').value = renderCfg.key || '';
   $('#cfgRelay').value = renderCfg.relay || '';
   $('#cfgTts').value = renderCfg.ttsVoice || 'ko-KR-HyunsuMultilingualNeural';
-  try { var wh = localStorage.getItem(MUSE_WH_KEY) || ''; if ($('#cfgMuseWebhook')) $('#cfgMuseWebhook').value = wh; } catch(e){}
+  // 웹훅은 저장값이 없으면(한 번도 설정 안 함) 기본 내장 시트 /exec 주소를 채운다. 빈 문자열로 저장하면 '끔'.
+  var whStored = storedMuseWebhook();
+  if ($('#cfgMuseWebhook')) $('#cfgMuseWebhook').value = whStored === null ? MUSE_WH_DEFAULT : whStored;
   syncCfgUI();
 }
 function saveRenderCfg(){
@@ -1595,7 +1597,7 @@ function saveRenderCfg(){
   var whEl = $('#cfgMuseWebhook');
   if (whEl){
     var whv = String(whEl.value || '').trim();
-    try { if (whv) localStorage.setItem(MUSE_WH_KEY, whv); else localStorage.removeItem(MUSE_WH_KEY); } catch(e){}
+    try { localStorage.setItem(MUSE_WH_KEY, whv); } catch(e){}
   }
   syncCfgUI(); renderGate();
   toast('PC 렌더 연결 설정을 저장했어요 (이 브라우저에만).');
@@ -1652,7 +1654,7 @@ $('#cfgClear').addEventListener('click', function(){
   $('#cfgMode').value = 'direct'; $('#cfgBridge').value = DEFAULT_BRIDGE; $('#cfgKey').value = ''; $('#cfgRelay').value = '';
   $('#cfgTts').value = renderCfg.ttsVoice; $('#cfgTestOut').textContent = ''; $('#cfgTestOut').className = 'cfgstate';
   try { localStorage.removeItem(MUSE_WH_KEY); } catch(e){}
-  if ($('#cfgMuseWebhook')) $('#cfgMuseWebhook').value = '';
+  if ($('#cfgMuseWebhook')) $('#cfgMuseWebhook').value = MUSE_WH_DEFAULT;
   syncCfgUI(); renderGate(); toast('렌더 연결 설정을 지웠어요.');
 });
 $('#cfgMode').addEventListener('change', function(){
@@ -1921,6 +1923,9 @@ renderBtn.addEventListener('click', runRender);
 /* ================= 5. 뮤즈 실사 컷 포함 요청 (2026-12-29) ================= */
 var MUSE_KEY = 'sb_muse_queue_v1';
 var MUSE_WH_KEY = 'sb_muse_webhook_url';
+// 기본 내장 — 「뮤즈-영상-요청-큐」 Google Sheet Apps Script 웹 앱 /exec (행 추가 전용)
+// 사용자가 설정에서 다른 URL로 덮어쓰거나 비워 두면 그 값을 따른다.
+var MUSE_WH_DEFAULT = 'https://script.google.com/macros/s/AKfycbwF541UQ5ZRDjqt9k-4thjHymMdk3HmP7SZBohGok3l_zb6GBN1gg94oYiHDca3U6UqnQ/exec';
 var MUSE_MAX = 20;
 var museQueue = [];
 var museOpen = {};
@@ -1932,15 +1937,27 @@ function loadMuseQueue(){
     museQueue = Array.isArray(arr) ? arr.filter(function(x){ return x && x.requestId; }) : [];
   } catch(e){ museQueue = []; }
   if (museQueue.length > MUSE_MAX) museQueue = museQueue.slice(0, MUSE_MAX);
+  // 전송 중이던 채로 창을 닫은 항목은 접수 여부를 모르니 '확인 안 됨'으로 남긴다.
+  museQueue.forEach(function(x){ if (x.webhook === 'pending') x.webhook = 'unknown'; });
 }
 function saveMuseQueue(){
   try { localStorage.setItem(MUSE_KEY, JSON.stringify(museQueue)); return true; }
   catch(e){ return false; }
 }
+function storedMuseWebhook(){
+  try {
+    var raw = localStorage.getItem(MUSE_WH_KEY);
+    return raw === null ? null : String(raw).trim();
+  } catch(e){ return null; }
+}
 function museWebhookUrl(){
   var inp = $('#cfgMuseWebhook');
   var v = inp ? String(inp.value || '').trim() : '';
-  if (!v){ try { v = String(localStorage.getItem(MUSE_WH_KEY) || '').trim(); } catch(e){} }
+  // 설정 칸이 아직 없을 때만 저장값 → 내장 기본값 순으로 읽는다 (칸이 있으면 칸이 최종값 · 빈 칸 = 끔)
+  if (!v && !inp){
+    var st = storedMuseWebhook();
+    v = st === null ? MUSE_WH_DEFAULT : st;
+  }
   return /^https?:\/\//i.test(v) ? v : '';
 }
 function ttsShortName(id){
@@ -2049,15 +2066,21 @@ function copyMuseText(txt, onOk, onFail){
   else fb();
 }
 function museWebhookNote(it){
-  if (it.webhook === 'pending') return '웹훅 전송 중…';
-  if (it.webhook === 'sent') return '웹훅 전송됨';
-  if (it.webhook === 'failed') return '웹훅 실패 — 로컬 저장';
-  return '로컬 저장만';
+  if (it.webhook === 'pending') return '시트 큐 전송 중…';
+  if (it.webhook === 'sent'){
+    if (it.sheetDuplicate) return '시트 큐 접수 완료 (이미 접수된 요청)';
+    return '시트 큐 접수 완료' + (it.sheetRow ? ' · 시트 ' + it.sheetRow + '행' : '');
+  }
+  if (it.webhook === 'failed') return '시트 전송 실패 — 로컬 저장됨' + (it.webhookError ? ' (' + it.webhookError + ')' : '');
+  if (it.webhook === 'unknown') return '시트 접수 확인 안 됨 — 로컬 저장됨';
+  return '로컬 저장만 (시트 웹훅 끔)';
 }
 var museStatusEl = $('#museStatus'), museStatusMain = $('#museStatusMain'), museStatusSub = $('#museStatusSub');
 function showMuseStatus(rid, subText){
   if (!museStatusEl) return;
-  museStatusMain.textContent = '요청 접수됨 (#' + rid + ') · AI 비서에게 알려 주면 바로 진행';
+  var cur = museQueue.filter(function(x){ return x.requestId === rid; })[0];
+  var head = (cur && cur.webhook === 'sent') ? '시트 큐 접수 완료' : '요청 접수됨';
+  museStatusMain.textContent = head + ' (#' + rid + ') · AI 비서에게 알려 주면 바로 진행';
   museStatusSub.textContent = subText || '';
   museStatusEl.hidden = false;
 }
@@ -2092,7 +2115,7 @@ function renderMuseHistory(){
     h +=       '<dt>BGM</dt><dd>' + esc((it.bgmLabel || '-') + ' (' + (it.bgmCategory || '-') + ')') + '</dd>';
     h +=       '<dt>목소리</dt><dd>' + esc(it.voiceLabel || it.voiceMode || '-') + '</dd>';
     h +=       '<dt>기준 쇼츠</dt><dd>' + (it.refShortTitle ? esc(it.refShortTitle) : '-') + '</dd>';
-    h +=       '<dt>웹훅</dt><dd>' + esc(museWebhookNote(it)) + '</dd>';
+    h +=       '<dt>시트 큐</dt><dd>' + esc(museWebhookNote(it)) + '</dd>';
     h +=     '</dl>';
     h +=     '<h5>자연촬영 프롬프트 (4팁)</h5>';
     h +=     '<pre class="mpre">' + esc(it.natPrompt || '(없음)') + '</pre>';
@@ -2133,13 +2156,23 @@ function sendMuseRequest(){
       body: JSON.stringify({action: 'muse_request', request: item, text: txt})
     }).then(function(r){
       return r.text().then(function(t){
-        var ok = r.ok;
-        try { var j = JSON.parse(t); if (j && j.ok === false) ok = false; } catch(e){}
-        item.webhook = ok ? 'sent' : 'failed';
+        var j = null;
+        try { j = JSON.parse(t); } catch(e){}
+        // /exec 응답이 HTTP 200 + JSON ok:true 일 때만 '접수 완료'로 기록한다.
+        if (r.ok && j && j.ok === true){
+          item.webhook = 'sent';
+          item.sheetRow = (typeof j.row === 'number' && j.row > 0) ? j.row : 0;
+          item.sheetDuplicate = !!j.duplicate;
+          delete item.webhookError;
+        } else {
+          item.webhook = 'failed';
+          item.webhookError = (j && j.error) ? String(j.error) : ('HTTP ' + r.status);
+        }
         saveMuseQueue(); renderMuseHistory(); setSub();
       });
-    }).catch(function(){
+    }).catch(function(e){
       item.webhook = 'failed';
+      item.webhookError = 'network';
       saveMuseQueue(); renderMuseHistory(); setSub();
     });
   }
