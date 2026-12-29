@@ -290,7 +290,14 @@ input[type=file]{font-size:12.5px;width:100%}
 .fmtbtn[aria-pressed="true"]{background:var(--brand);color:#fff;box-shadow:0 6px 14px -8px rgba(79,70,229,.7)}
 .fmtbtn:focus-visible{outline:3px solid #c7d2fe;outline-offset:1px}
 .rinfo{margin:0 0 10px;padding:10px 13px;border-radius:12px;background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber);font-size:13px;font-weight:700;line-height:1.5}
-.natbox{margin-top:10px;padding:14px 16px}
+.natbox{margin-top:10px;padding:0;overflow:hidden}
+.natbox>summary{cursor:pointer;font-weight:800;font-size:13px;padding:11px 15px;display:flex;align-items:center;gap:7px;list-style:none}
+.natbox>summary::-webkit-details-marker{display:none}
+.natbox>summary .nh-arrow{margin-left:auto;font-size:11.5px;color:var(--sub);font-weight:700}
+.natbox>summary .nh-arrow::after{content:'펼치기 ▾'}
+.natbox[open]>summary .nh-arrow::after{content:'접기 ▴'}
+.natbox[open]>summary{border-bottom:1px solid var(--line)}
+.natbody{padding:12px 16px 14px}
 .nathead{display:flex;align-items:flex-start;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
 .natbox h3{margin:0;font-size:15px;letter-spacing:-.01em}
 .natbadge{display:inline-block;margin-left:4px;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--brand-soft);color:#3730a3;vertical-align:middle;white-space:nowrap}
@@ -298,7 +305,7 @@ input[type=file]{font-size:12.5px;width:100%}
 .natpre{margin:0;padding:11px 13px;border-radius:12px;background:#fafbfe;border:1px solid var(--line2);font-family:inherit;font-size:12.5px;line-height:1.62;color:var(--ink2);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 @media (max-width:760px){
   .fmtbtn{font-size:12px;padding:7px 11px}
-  .natbox{padding:12px 13px;margin-top:10px}
+  .natbody{padding:10px 12px 12px}
   .natpre{font-size:12px;padding:10px 11px}
   .nathead .btn{width:100%}
 }
@@ -408,13 +415,16 @@ input[type=file]{font-size:12.5px;width:100%}
         </div>
       </div>
 
-      <div class="card natbox" id="natBox">
-        <div class="nathead">
-          <h3>🎬 자연촬영 프롬프트</h3>
-          <button type="button" class="btn small primary" id="copyNatural">프롬프트 복사</button>
+      <details class="card natbox" id="natBox">
+        <summary>수동 프롬프트 보기 · 복사<span class="nh-arrow" aria-hidden="true"></span></summary>
+        <div class="natbody">
+          <div class="nathead">
+            <h3>🎬 자연촬영 프롬프트</h3>
+            <button type="button" class="btn small primary" id="copyNatural">프롬프트 복사</button>
+          </div>
+          <pre class="natpre" id="natPrompt" aria-live="polite"></pre>
         </div>
-        <pre class="natpre" id="natPrompt" aria-live="polite"></pre>
-      </div>
+      </details>
     </div>
 
     <nav class="stepnav" aria-label="단계 이동">
