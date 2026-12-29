@@ -259,6 +259,29 @@ input[type=file]{font-size:12.5px;width:100%}
   .rstep .st{font-size:13.5px}
   .rnote{font-size:12px}
 }
+
+/* ── ④ 0원 렌더 실전 연결 UI (2026-12-29 · PC 브릿지 /render-shorts) ── */
+.rcfg{margin:0 0 12px;padding:0;overflow:hidden}
+.rcfg>summary{cursor:pointer;font-weight:800;font-size:13.5px;padding:11px 15px;display:flex;align-items:center;gap:8px;list-style:none}
+.rcfg>summary::-webkit-details-marker{display:none}
+.rcfg>summary::before{content:'⚙️'}
+.cfgstate{font-size:11.5px;font-weight:800;padding:2px 9px;border-radius:999px;background:#f1f3f9;color:var(--sub)}
+.cfgstate.on{background:var(--green-bg);color:var(--green);border:1px solid var(--green-line)}
+.cfgstate.demo{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-line)}
+.cfgbody{padding:2px 15px 14px;display:grid;gap:9px}
+.cfgrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cfgrow label{font-size:12.5px;font-weight:800;color:var(--ink2);min-width:96px}
+.cfgrow input,.cfgrow select{flex:1 1 220px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px 11px;font:inherit;font-size:13px;background:#fff;color:var(--ink)}
+.cfghelp{font-size:12px;color:var(--sub);line-height:1.55;margin:0}
+.bgmrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 2px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;background:#fafbff}
+.bgmrow label{font-size:13px}
+.bgmrow select{border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;font-size:13px;font-weight:700;background:#fff;color:var(--ink)}
+.bgmhint{font-size:12.5px;color:var(--ink2);font-weight:700}
+.bgmhint b{color:var(--brand)}
+.rerror{margin-top:10px;padding:11px 13px;border:1px solid var(--red-line);background:var(--red-bg);color:var(--red);border-radius:12px;font-size:13px;font-weight:700;line-height:1.5}
+.rtag.live{background:var(--green-bg);border-color:var(--green-line);color:var(--green)}
+.rdl{margin-top:8px}
+
 </style>
 </head>
 <body>
@@ -287,7 +310,7 @@ input[type=file]{font-size:12.5px;width:100%}
   <section class="stage" id="stage-1" role="tabpanel" aria-labelledby="stTab-1">
     <div class="hero">
       <div class="pills">
-        <span class="pill amber">시연 모드 · 실제 PC 렌더 전</span>
+        <span class="pill amber" id="modePill1">시연 모드 · PC 렌더 연결 전</span>
         <span class="pill">PC FFmpeg · faster-whisper · edge-tts</span>
       </div>
       <h1>3초 훅은 복사, <em>영상은 새로.</em></h1>
@@ -431,14 +454,55 @@ input[type=file]{font-size:12.5px;width:100%}
       <span class="stepnum">4</span>
       <div>
         <h2>0원 렌더</h2>
-        <p>대본 → 음성 → 자막 → PiP · PC에서 토큰 거의 0원.</p>
+        <p>대본 → 음성 → 자막 → PiP → BGM 덕킹 · 사무실 PC가 진짜로 뽑습니다.</p>
       </div>
     </div>
 
     <div class="honest">
-      <span class="pill amber">시연 모드 · 실제 PC 렌더 전</span>
+      <span class="pill amber" id="renderModePill">시연 모드 · PC 렌더 연결 전</span>
       <span class="pill">저작권 원칙 · 구조만 참고, 영상은 새로 제작</span>
+      <span class="pill">BGM · 직접 합성한 무료(CC0) 5분위기 자동 매칭 + 목소리 덕킹</span>
     </div>
+
+    <details class="card rcfg" id="renderCfgBox">
+      <summary>PC 렌더 연결 설정 <span class="cfgstate" id="cfgState">미설정</span></summary>
+      <div class="cfgbody">
+        <div class="cfgrow">
+          <label for="cfgMode">연결 방식</label>
+          <select id="cfgMode">
+            <option value="direct">직접 연결 — 브릿지 주소 + 렌더 키</option>
+            <option value="relay">중계 — Google Apps Script /exec (권장)</option>
+          </select>
+        </div>
+        <div class="cfgrow" id="cfgBridgeRow">
+          <label for="cfgBridge">PC 브릿지 주소</label>
+          <input type="url" id="cfgBridge" placeholder="https://…ts.net" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="cfgrow" id="cfgKeyRow">
+          <label for="cfgKey">렌더 키</label>
+          <input type="password" id="cfgKey" placeholder="sb-… (사무실 PC render-key.txt 값)" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="cfgrow" id="cfgRelayRow" hidden>
+          <label for="cfgRelay">중계 URL</label>
+          <input type="url" id="cfgRelay" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="cfgrow">
+          <label for="cfgTts">TTS 목소리</label>
+          <select id="cfgTts">
+            <option value="ko-KR-HyunsuMultilingualNeural">현수 — 남성 · 멀티링구얼 (기본)</option>
+            <option value="ko-KR-InJoonNeural">인준 — 남성</option>
+            <option value="ko-KR-SunHiNeural">선히 — 여성</option>
+          </select>
+        </div>
+        <div class="cfgrow">
+          <button type="button" class="btn small primary" id="cfgSave">저장</button>
+          <button type="button" class="btn small" id="cfgTest">연결 확인</button>
+          <button type="button" class="btn small ghost" id="cfgClear">지우기</button>
+          <span class="cfgstate" id="cfgTestOut"></span>
+        </div>
+        <p class="cfghelp">렌더 키는 <b>이 브라우저(localStorage)에만</b> 저장되고 공개 페이지·GitHub에는 절대 들어가지 않습니다. 렌더 키는 사무실 PC의 <code>C:\pickle-bridge\render-key.txt</code> 값이며 마스터 브릿지 토큰과 달리 <b>영상 렌더 전용</b>입니다. 중계(GAS) 방식은 키를 Apps Script 스크립트 속성에만 두고 페이지에는 입력하지 않습니다.</p>
+      </div>
+    </details>
 
     <div class="card rcard">
       <div class="rhead">
@@ -448,26 +512,31 @@ input[type=file]{font-size:12.5px;width:100%}
       <p class="rnote" id="renderNote">① 인기 쇼츠에서 쇼츠를 고르면 버튼이 켜집니다.</p>
       <div class="rdisabled" id="renderDisabled" hidden></div>
 
+      <div class="bgmrow">
+        <label for="bgmMode"><b>배경음악</b></label>
+        <select id="bgmMode">
+          <option value="auto">자동 — 쇼츠 분위기로 매칭</option>
+          <option value="calm">잔잔</option>
+          <option value="bright">밝음</option>
+          <option value="tension">텐션</option>
+          <option value="emotional">감성</option>
+          <option value="info">정보·설명</option>
+          <option value="none">없음 (BGM 빼고)</option>
+        </select>
+        <span class="bgmhint" id="bgmHint"></span>
+      </div>
+
       <ol class="rsteps" id="renderSteps" hidden></ol>
       <div class="rbar" id="renderBarWrap" hidden><i id="renderBar"></i></div>
+      <div class="rerror" id="renderError" hidden></div>
 
       <div class="rresult" id="renderResult" hidden>
-        <div class="rresult-head">
-          <span class="rtag demo">시연 모드</span>
-          <span class="rtag queue">실제 PC 브릿지 큐 연결 예정</span>
-          <span class="rtag free">토큰 거의 0원</span>
-          <span class="rtag">9:16 · 29초 · 720×1280</span>
-        </div>
+        <div class="rresult-head" id="resultHead"></div>
         <div class="player">
           <div class="video-box">
             <video id="demoVideo" controls playsinline preload="metadata" poster=""></video>
           </div>
-          <div class="rside">
-            <h3>미리 만든 29초 완성 데모 영상이 재생됩니다</h3>
-            <p>지금은 <span class="k">시연 모드</span>입니다 — 실제 PC 렌더 결과가 아니라, 무대 사고를 막기 위해 미리 만들어 둔 29초 데모 MP4(9:16 · 720×1280 · 약 2.7MB)를 바로 재생합니다. <span class="k">실제 PC 브릿지 큐 연결은 예정</span>이며, 연결되면 이 자리에서 진짜 렌더 결과가 나옵니다.</p>
-            <p id="resultMeta"></p>
-            <p style="font-size:12px;color:#64748b">재생이 안 되면 플레이어의 ▶ 버튼을 눌러 주세요. 영상에 소리가 포함되어 있습니다.</p>
-          </div>
+          <div class="rside" id="resultSide"></div>
         </div>
       </div>
     </div>
@@ -724,6 +793,7 @@ function setStage(n, opts){
     var p = document.getElementById('stage-' + i);
     if (p) p.hidden = (i !== n);
   }
+  if (n === 4) updateRenderNote();
   if (!(opts && opts.keepScroll)){
     try { window.scrollTo({top: 0, behavior: (opts && opts.instant) ? 'auto' : 'smooth'}); }
     catch(e){ window.scrollTo(0, 0); }
@@ -891,6 +961,7 @@ function makeScript(){
   out.innerHTML = html; out.hidden = false;
   $('#scriptCopyRow').hidden = false;
   state.lastScript = '[0~3초 · 훅]\n' + fillTpl(T.hook, topic) + '\n\n[3~15초 · 전개]\n' + T.flow.map(function(f){ return '- ' + fillTpl(f, topic); }).join('\n') + '\n\n[15~25초 · 반전·마무리]\n' + fillTpl(T.twist, topic) + '\n\n[25~29초 · CTA]\n' + fillTpl(T.cta, topic);
+  updateRenderNote();
   /* ② 대본 적용 & 다음 → ③ 내 목소리 자동 전환 */
   queueStage(3, '대본 적용 완료 · ③ 내 목소리로 이동', 600);
 }
@@ -1159,16 +1230,192 @@ $('#sampleSave').addEventListener('click', function(){
   addVoice({name:'샘플 목소리 (데모)', dataUrl: sampleUrl, mime:'audio/wav', size: Math.round((sampleUrl.length*3)/4), kind:'sample', durText:'00:02'});
 });
 
-/* ================= 4. 0원 렌더 ================= */
+/* ================= 4. 0원 렌더 (실전 · 사무실 PC 브릿지 /render-shorts) ================= */
 var RSTEPS = [
-  {k:'script', t:'대본 초안', d:'선택한 구조 + 내 주제로 29초 대본 정리'},
-  {k:'tts', t:'음성 합성', d:'내 목소리(저장본) 또는 edge-tts로 나레이션'},
-  {k:'sub', t:'자동 자막', d:'faster-whisper로 단어 타임코드 추출'},
-  {k:'pip', t:'PiP 합성', d:'FFmpeg으로 9:16 · 자막 · 원형 PiP 합치기'}
+  {k:'queue', t:'PC 대기열', d:'사무실 PC로 렌더 주문 전송'},
+  {k:'bgm', t:'BGM 자동 매칭', d:'분위기 → 잔잔·밝음·텐션·감성·정보'},
+  {k:'tts', t:'음성 합성', d:'edge-tts 나레이션 또는 내 목소리 파일'},
+  {k:'subtitle', t:'자막·원형 PiP', d:'faster-whisper 자막 + PiP + 번인'},
+  {k:'mix', t:'BGM 덕킹 믹스', d:'말할 때 음악 자동 감쇠 (sidechain)'},
+  {k:'done', t:'MP4 회수', d:'결과 영상 재생·다운로드'}
 ];
+var STEP_ORDER = ['queue', 'bgm', 'tts', 'subtitle', 'mix', 'done'];
+var BGM_LABEL = {calm:'잔잔', bright:'밝음', tension:'텐션', emotional:'감성', info:'정보·설명'};
+var BGM_DEFAULT = {ai:'info', shopping:'bright', sports:'tension', love:'emotional'};
+var BGM_KW = {
+  calm: ['잔잔','힐링','휴식','명상','수면','새벽','카페','독서','차분','고요','자연','산책','아침','조용','마음','쉼','일상룩','미니멀 라이프'],
+  bright: ['밝','신남','활기','설레','유머','웃','꿀템','쇼핑','리뷰','언박싱','세일','할인','신메뉴','맛집','다이소','추천템','가성비','득템','홈카페','요리','제품'],
+  tension: ['긴장','도전','경기','운동','헬스','다이어트','스포츠','반전','경고','속도','폭발','승부','기록','근육','러닝','홈트','건강','몸짱','체중','챌린지','경쟁'],
+  emotional: ['감동','사연','연애','사랑','이별','그리움','추억','눈물','가족','인생','고백','썸','결혼','위로','설레임','첫사랑','부모','엄마','아빠','그리운'],
+  info: ['정보','방법','활용','팁','강의','설명','정리','순서','ai','챗gpt','gpt','앱','자동화','업무','부업','수익','절약','노하우','가이드','원리','초보','쉽게','꿀팁']
+};
+var CFG_KEY = 'sb_render_cfg_v1';
+var DEFAULT_BRIDGE = 'https://jeonyoungwoo-funnalbook.tailf7c186.ts.net';
+var renderCfg = {mode:'direct', bridge:DEFAULT_BRIDGE, key:'', relay:'', ttsVoice:'ko-KR-HyunsuMultilingualNeural'};
+var pollTimer = null, activeJob = null;
+
 var renderBtn = $('#renderBtn'), renderNote = $('#renderNote'), renderDisabled = $('#renderDisabled');
-var renderStepsEl = $('#renderSteps'), renderBarWrap = $('#renderBarWrap'), renderBar = $('#renderBar'), renderResult = $('#renderResult');
-var renderTimers = [];
+var renderStepsEl = $('#renderSteps'), renderBarWrap = $('#renderBarWrap'), renderBar = $('#renderBar'), renderResult = $('#renderResult'), renderError = $('#renderError');
+
+/* --- 쇼츠 분위기 → BGM 자동 매칭 (PC bgm_match.py 와 같은 규칙의 미리보기) --- */
+function autoMatchBgm(s, topic){
+  var def = (s && BGM_DEFAULT[s.cat]) || 'info';
+  var text = (((s && s.title) || '') + ' ' + (topic || '')).toLowerCase();
+  var scores = {calm:0, bright:0, tension:0, emotional:0, info:0};
+  var hits = {calm:[], bright:[], tension:[], emotional:[], info:[]};
+  Object.keys(BGM_KW).forEach(function(c){
+    BGM_KW[c].forEach(function(w){ if (text.indexOf(w) >= 0 && hits[c].indexOf(w) < 0) hits[c].push(w); });
+    scores[c] = hits[c].length * 3;
+  });
+  scores[def] += 2;
+  var best = def;
+  Object.keys(scores).forEach(function(c){ if (scores[c] > scores[best]) best = c; });
+  return {category: best, label: BGM_LABEL[best], defaultCat: def, hits: hits[best]};
+}
+
+function updateBgmHint(){
+  var el = $('#bgmHint'); if (!el) return;
+  var sel = $('#bgmMode'); if (!sel) return;
+  var mv = sel.value;
+  if (mv === 'none'){ el.innerHTML = 'BGM 없이 렌더합니다.'; return; }
+  var s = byId(state.selectedId);
+  if (!s){
+    el.innerHTML = mv === 'auto' ? '쇼츠를 고르면 분위기에 맞는 BGM을 자동으로 고릅니다.' : ('직접 선택: <b>' + BGM_LABEL[mv] + '</b>');
+    return;
+  }
+  var topic = (($('#topicInput') && $('#topicInput').value) || '').trim();
+  if (mv === 'auto'){
+    var m = autoMatchBgm(s, topic);
+    var catName = s.cat === 'ai' ? 'AI·부업' : s.cat === 'shopping' ? '쇼핑·리뷰' : s.cat === 'sports' ? '스포츠·건강' : '연애·일상';
+    el.innerHTML = '자동 매칭 → <b>' + m.label + '</b> (' + m.category + ')' +
+      (m.hits.length ? ' · 키워드 ' + esc(m.hits.slice(0, 3).join(', ')) : ' · ' + catName + ' 카테고리');
+  } else {
+    el.innerHTML = '직접 선택: <b>' + BGM_LABEL[mv] + '</b> (' + mv + ')';
+  }
+}
+
+/* --- 렌더 연결 설정 (렌더 키는 이 브라우저 localStorage 에만 저장 — 소스·GitHub에 절대 없음) --- */
+function readCfgFromInputs(){
+  return {
+    mode: $('#cfgMode').value,
+    bridge: (($('#cfgBridge').value || '').trim() || DEFAULT_BRIDGE).replace(/\/+$/, ''),
+    key: ($('#cfgKey').value || '').trim(),
+    relay: ($('#cfgRelay').value || '').trim(),
+    ttsVoice: $('#cfgTts').value
+  };
+}
+function loadRenderCfg(){
+  try {
+    var raw = localStorage.getItem(CFG_KEY);
+    if (raw){
+      var o = JSON.parse(raw);
+      if (o && typeof o === 'object'){
+        Object.keys(renderCfg).forEach(function(k){ if (o[k] !== undefined && o[k] !== null) renderCfg[k] = String(o[k]); });
+      }
+    }
+  } catch(e){}
+  if (!renderCfg.bridge) renderCfg.bridge = DEFAULT_BRIDGE;
+  $('#cfgMode').value = renderCfg.mode === 'relay' ? 'relay' : 'direct';
+  $('#cfgBridge').value = renderCfg.bridge;
+  $('#cfgKey').value = renderCfg.key || '';
+  $('#cfgRelay').value = renderCfg.relay || '';
+  $('#cfgTts').value = renderCfg.ttsVoice || 'ko-KR-HyunsuMultilingualNeural';
+  syncCfgUI();
+}
+function saveRenderCfg(){
+  renderCfg = readCfgFromInputs();
+  try { localStorage.setItem(CFG_KEY, JSON.stringify(renderCfg)); } catch(e){}
+  syncCfgUI(); renderGate();
+  toast('PC 렌더 연결 설정을 저장했어요 (이 브라우저에만).');
+}
+function isCfgReady(){
+  if (renderCfg.mode === 'relay') return !!(renderCfg.relay && renderCfg.bridge);
+  return !!(renderCfg.bridge && renderCfg.key);
+}
+function syncCfgUI(){
+  var relay = renderCfg.mode === 'relay';
+  $('#cfgBridgeRow').hidden = relay;
+  $('#cfgKeyRow').hidden = relay;
+  $('#cfgRelayRow').hidden = !relay;
+  var ready = isCfgReady();
+  var cs = $('#cfgState');
+  cs.textContent = ready ? '연결됨' : '미설정';
+  cs.className = 'cfgstate' + (ready ? ' on' : '');
+  var mp = $('#renderModePill');
+  if (mp){
+    mp.textContent = ready ? ('실전 연결 · 사무실 PC 렌더' + (relay ? ' (중계)' : '')) : '시연 모드 · PC 렌더 연결 전';
+    mp.className = 'pill' + (ready ? '' : ' amber');
+  }
+  var mp1 = $('#modePill1');
+  if (mp1){
+    mp1.textContent = ready ? '실전 연결 · 사무실 PC가 실제로 렌더' : '시연 모드 · PC 렌더 연결 전';
+    mp1.className = 'pill' + (ready ? '' : ' amber');
+  }
+}
+function testRenderLink(){
+  var cfg = readCfgFromInputs();
+  var out = $('#cfgTestOut');
+  out.textContent = '확인 중…'; out.className = 'cfgstate';
+  if (cfg.mode === 'relay'){
+    if (!cfg.relay){ out.textContent = '중계 URL을 먼저 넣어 주세요'; out.className = 'cfgstate demo'; return; }
+    fetch(cfg.relay + (cfg.relay.indexOf('?') >= 0 ? '&' : '?') + 'action=ping')
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (j && j.ok){ out.textContent = '중계 OK'; out.className = 'cfgstate on'; }
+        else { out.textContent = '중계 응답 이상'; out.className = 'cfgstate demo'; }
+      })
+      .catch(function(){ out.textContent = '중계 연결 실패'; out.className = 'cfgstate demo'; });
+    return;
+  }
+  if (!cfg.key){ out.textContent = '렌더 키를 먼저 넣어 주세요'; out.className = 'cfgstate demo'; return; }
+  fetch(cfg.bridge + '/render-bgm', {headers:{'Authorization': 'Bearer ' + cfg.key}})
+    .then(function(r){ if (r.ok) return r.json(); throw new Error('HTTP ' + r.status); })
+    .then(function(m){
+      var n = 0;
+      if (m && m.categories) Object.keys(m.categories).forEach(function(c){ n += ((m.categories[c] || {}).tracks || []).length; });
+      out.textContent = '연결 OK · BGM ' + n + '곡'; out.className = 'cfgstate on';
+    })
+    .catch(function(e){ out.textContent = '연결 실패 (' + ((e && e.message) || 'network') + ')'; out.className = 'cfgstate demo'; });
+}
+$('#cfgSave').addEventListener('click', saveRenderCfg);
+$('#cfgTest').addEventListener('click', testRenderLink);
+$('#cfgClear').addEventListener('click', function(){
+  try { localStorage.removeItem(CFG_KEY); } catch(e){}
+  renderCfg = {mode:'direct', bridge:DEFAULT_BRIDGE, key:'', relay:'', ttsVoice:'ko-KR-HyunsuMultilingualNeural'};
+  $('#cfgMode').value = 'direct'; $('#cfgBridge').value = DEFAULT_BRIDGE; $('#cfgKey').value = ''; $('#cfgRelay').value = '';
+  $('#cfgTts').value = renderCfg.ttsVoice; $('#cfgTestOut').textContent = ''; $('#cfgTestOut').className = 'cfgstate';
+  syncCfgUI(); renderGate(); toast('렌더 연결 설정을 지웠어요.');
+});
+$('#cfgMode').addEventListener('change', function(){
+  var relay = this.value === 'relay';
+  $('#cfgBridgeRow').hidden = relay; $('#cfgKeyRow').hidden = relay; $('#cfgRelayRow').hidden = !relay;
+});
+$('#bgmMode').addEventListener('change', function(){ updateBgmHint(); });
+var topicEl = $('#topicInput');
+if (topicEl) topicEl.addEventListener('input', function(){ updateBgmHint(); });
+
+/* --- 대본 → 나레이션 텍스트 --- */
+function narrationText(){
+  var raw = state.lastScript || '';
+  if (!raw) return '';
+  var parts = [];
+  String(raw).split(/\n+/).forEach(function(line){
+    var l = String(line || '').trim();
+    if (!l) return;
+    if (/^\[.*\]$/.test(l)) return;
+    l = l.replace(/^[-•]\s*/, '').replace(/^[①②③④⑤⑥]\s*/, '').replace(/^\d+[.)]\s*/, '');
+    if (l) parts.push(l);
+  });
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function buildVoicePayload(){
+  var v = activeVoice();
+  if (v && (v.kind === 'rec' || v.kind === 'file') && v.dataUrl){
+    return {mode: 'audio', audioBase64: v.dataUrl, audioName: v.name || 'voice'};
+  }
+  return {mode: 'tts', voice: renderCfg.ttsVoice || 'ko-KR-HyunsuMultilingualNeural', rate: '+0%'};
+}
 
 function updateRenderNote(){
   var s = byId(state.selectedId);
@@ -1178,8 +1425,14 @@ function updateRenderNote(){
     renderNote.textContent = '선택한 쇼츠는 🔴 직접 촬영 필요 항목이라 0원 제작 버튼이 꺼져 있습니다.';
   } else {
     var v = activeVoice();
-    renderNote.textContent = '준비됨 — 구조: ' + s.title.slice(0, 34) + (s.title.length > 34 ? '…' : '') + ' · 목소리: ' + (v ? v.name : '아직 미저장(데모에서는 샘플 음성으로 진행)');
+    var txt = narrationText();
+    var nm = '준비됨 — 구조: ' + s.title.slice(0, 34) + (s.title.length > 34 ? '…' : '') +
+      ' · 목소리: ' + (v ? (v.name + (v.kind === 'sample' ? ' (샘플 → TTS로 대체)' : '')) : 'edge-tts 기본(현수)') +
+      (txt ? ' · 대본 ' + txt.length + '자' : ' · ⚠️ ②에서 [내 주제로 대본 적용]을 먼저 눌러 주세요');
+    if (!isCfgReady()) nm += ' · ⚙️ PC 렌더 연결 설정 필요';
+    renderNote.textContent = nm;
   }
+  updateBgmHint();
 }
 
 function renderGate(){
@@ -1192,59 +1445,197 @@ function renderGate(){
     renderDisabled.hidden = false;
     renderDisabled.innerHTML = '<b>직접 촬영 권장</b> — 이 쇼츠는 0원 제작에 적합하지 않습니다. ' + esc(s.reason) + '<br>다른 🟢·🟡 쇼츠를 선택하면 0원 제작 버튼이 켜집니다.';
   } else {
-    renderBtn.textContent = 'PC 0원 영상 제작 시작';
+    renderBtn.textContent = state.rendering ? '사무실 PC가 렌더 중…' : 'PC 0원 영상 제작 시작';
     renderDisabled.hidden = true; renderDisabled.innerHTML = '';
   }
   updateRenderNote();
 }
 
 function resetRender(){
-  renderTimers.forEach(function(t){ clearTimeout(t); }); renderTimers = [];
+  clearTimeout(pollTimer); pollTimer = null; activeJob = null;
   state.rendering = false; state.rendered = false;
   renderStepsEl.hidden = true; renderStepsEl.innerHTML = '';
   renderBarWrap.hidden = true; renderBar.style.width = '0%';
+  if (renderError){ renderError.hidden = true; renderError.innerHTML = ''; }
   var v = $('#demoVideo');
   if (v && !renderResult.hidden && v.readyState > 0){ try { v.pause(); } catch(e){} }
+  if (v){ try { v.removeAttribute('src'); v.load(); } catch(e){} }
   renderResult.hidden = true;
+}
+
+function setRenderStep(stepKey, pct, msg){
+  var lis = $all('.rstep', renderStepsEl);
+  var idx = STEP_ORDER.indexOf(stepKey);
+  if (idx < 0) idx = 0;
+  lis.forEach(function(li, i){
+    li.classList.remove('active', 'done');
+    var stat = li.querySelector('.sstat'); var ic = li.querySelector('.sic');
+    if (stepKey === 'done' || i < idx){ li.classList.add('done'); ic.textContent = '✓'; stat.textContent = '완료'; }
+    else if (i === idx){ li.classList.add('active'); stat.textContent = '진행 중'; }
+    else { stat.textContent = '대기'; }
+  });
+  renderBar.style.width = Math.max(0, Math.min(100, Math.round(pct || 0))) + '%';
+  if (msg) renderNote.textContent = msg;
+}
+
+function stepKeyFromStatus(st){
+  var s = st.step || '';
+  if (s === 'queued' || s === 'lock') return 'queue';
+  if (s === 'bgm') return 'bgm';
+  if (s === 'tts') return 'tts';
+  if (s === 'clean' || s === 'subtitle' || s === 'compose') return 'subtitle';
+  if (s === 'mix') return 'mix';
+  if (s === 'verify' || s === 'done') return 'done';
+  return 'queue';
+}
+
+function applyStatus(st){
+  var k = stepKeyFromStatus(st);
+  setRenderStep(k, st.pct, st.message || '');
+  if (st.bgm && st.bgm.category){
+    var hint = $('#bgmHint');
+    if (hint) hint.innerHTML = 'PC 선택 → <b>' + esc(st.bgm.label) + '</b> · ' + esc(st.bgm.title || st.bgm.track || '');
+  }
+}
+
+function renderErrText(status, body, text){
+  if (status === 401) return '렌더 키가 맞지 않아요. [PC 렌더 연결 설정]에서 렌더 키를 확인해 주세요.';
+  if (status === 429) return 'PC 대기열이 꽉 찼어요. 잠시 뒤 다시 시도해 주세요.';
+  if (status === 404) return '렌더 주소를 찾지 못했어요. 연결 설정을 확인해 주세요.';
+  if (body && body.error) return 'PC 응답: ' + body.error;
+  return 'PC 렌더 요청 실패 (HTTP ' + status + ') ' + String(text || '').slice(0, 120);
+}
+
+function failRender(err){
+  state.rendering = false;
+  clearTimeout(pollTimer); pollTimer = null;
+  var msg = (err && err.message) ? err.message : String(err);
+  if (renderError){
+    renderError.hidden = false;
+    renderError.innerHTML = '⚠️ ' + esc(msg) + '<br><span style="font-weight:600">잠시 뒤 [PC 0원 영상 제작 시작]을 다시 눌러 보세요. 계속 안 되면 설정의 [연결 확인]을 눌러 보세요.</span>';
+  }
+  renderNote.textContent = '렌더 실패 — ' + msg;
+  renderGate();
+}
+
+function submitRender(job){
+  var cfg = renderCfg;
+  var base = (cfg.bridge || DEFAULT_BRIDGE).replace(/\/+$/, '');
+  var p;
+  if (cfg.mode === 'relay'){
+    p = fetch(cfg.relay, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'submit', job: job})});
+  } else {
+    p = fetch(base + '/render-shorts', {method: 'POST', headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.key}, body: JSON.stringify(job)});
+  }
+  p.then(function(res){
+    return res.text().then(function(t){
+      var j = null; try { j = JSON.parse(t); } catch(e){}
+      return {status: res.status, body: j, text: t};
+    });
+  }).then(function(r){
+    if (!r.body || !r.body.ok) throw new Error(renderErrText(r.status, r.body, r.text));
+    var b = r.body;
+    var host = (b.bridge || base).replace(/\/+$/, '');
+    activeJob = {jobId: b.jobId, jobKey: b.jobKey, host: host};
+    setRenderStep('queue', 5, 'PC 대기열에 들어갔어요 (' + b.jobId + ')');
+    startRenderPolling();
+  }).catch(function(e){
+    failRender(e && e.message ? e : new Error('사무실 PC 브릿지에 연결하지 못했어요. (인터넷·설정 확인)'));
+  });
+}
+
+function startRenderPolling(){
+  var netErr = 0;
+  clearTimeout(pollTimer);
+  function tick(){
+    if (!activeJob || !state.rendering) return;
+    var url = activeJob.host + '/render-status?id=' + encodeURIComponent(activeJob.jobId) + '&k=' + encodeURIComponent(activeJob.jobKey);
+    fetch(url, {cache: 'no-store'})
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(st){
+        netErr = 0;
+        applyStatus(st);
+        if (st.state === 'done'){ finishRender(st); return; }
+        if (st.state === 'error'){ failRender(new Error(st.message || st.error || 'PC 렌더 실패')); return; }
+        pollTimer = setTimeout(tick, 1500);
+      })
+      .catch(function(e){
+        netErr++;
+        if (netErr >= 4){ failRender(new Error('진행 상태를 받아오지 못했어요: ' + ((e && e.message) || 'network'))); return; }
+        pollTimer = setTimeout(tick, 2500);
+      });
+  }
+  pollTimer = setTimeout(tick, 900);
+}
+
+function finishRender(st){
+  state.rendering = false; state.rendered = true;
+  setRenderStep('done', 100, st.message || '완성!');
+  var r = st.result || {}; var b = st.bgm || {};
+  var q = '?id=' + encodeURIComponent(activeJob.jobId) + '&k=' + encodeURIComponent(activeJob.jobKey);
+  var url = activeJob.host + '/render-result' + q;
+  var duck = (r.ducking && r.ducking.duck_avg_db != null) ? r.ducking.duck_avg_db : (b.ducking ? b.ducking.duck_avg_db : null);
+  var head = '';
+  head += '<span class="rtag live">실제 PC 렌더</span>';
+  head += '<span class="rtag free">토큰 0원</span>';
+  head += '<span class="rtag">' + esc((r.width || '') + '×' + (r.height || '')) + ' · ' + esc(r.duration || '') + '초</span>';
+  if (b.category) head += '<span class="rtag queue">BGM ' + esc(b.label) + ' · ' + esc(b.title || b.track) + '</span>';
+  if (duck != null) head += '<span class="rtag">덕킹 ' + esc(Math.abs(duck)) + ' dB</span>';
+  $('#resultHead').innerHTML = head;
+  var side = '';
+  side += '<h3>사무실 PC가 방금 실제로 렌더한 영상입니다</h3>';
+  side += '<p>재생 버튼을 누르면 내 목소리·한글 자막·원형 PiP·BGM 덕킹이 들어간 MP4가 재생됩니다.</p>';
+  side += '<p><span class="k">BGM:</span> ' + esc(b.label || '-') + ' · ' + esc(b.title || b.track || '-') +
+    (b.reasons && b.reasons.length ? ' <span style="color:#64748b">(' + esc(b.reasons.join(' / ')) + ')</span>' : '') + '</p>';
+  if (duck != null) side += '<p><span class="k">목소리 덕킹:</span> 말할 때 음악이 평균 ' + esc(Math.abs(duck)) + ' dB 작아짐 (sidechaincompress)</p>';
+  side += '<p><span class="k">음량:</span> ' + esc((r.loudness && r.loudness.integrated_lufs) || '-') + ' LUFS · <span class="k">자막:</span> ' + esc(r.cues || 0) + '컷 · <span class="k">크기:</span> ' + esc(fmtBytes(r.size || 0)) + ' · <span class="k">소요:</span> ' + esc(r.elapsedSec || '-') + '초</p>';
+  side += '<a class="btn small rdl" href="' + esc(url + '&dl=1') + '" target="_blank" rel="noopener">MP4 다운로드</a>';
+  side += '<p style="font-size:12px;color:#64748b;margin-top:8px">결과 주소에는 이 작업 전용 일회성 키가 붙어 있어 다른 사람은 추측할 수 없습니다.</p>';
+  $('#resultSide').innerHTML = side;
+  var vd = $('#demoVideo');
+  vd.setAttribute('src', url + '&v=' + Date.now());
+  try { vd.load(); } catch(e){}
+  renderResult.hidden = false;
+  renderGate();
+  try { renderResult.scrollIntoView({behavior: 'smooth', block: 'start'}); } catch(e){}
+  toast('사무실 PC에서 진짜로 렌더된 영상이 도착했어요!');
 }
 
 function runRender(){
   if (renderBtn.disabled || state.rendering) return;
   var s = byId(state.selectedId); if (!s) return;
+  var text = narrationText();
+  if (!text){
+    toast('② 구조 분석에서 주제를 입력하고 [내 주제로 대본 적용]을 먼저 눌러 주세요.');
+    setStage(2);
+    return;
+  }
+  if (!isCfgReady()){
+    var box = $('#renderCfgBox'); if (box) box.open = true;
+    renderNote.textContent = 'PC 렌더 연결이 아직 없어요 — [PC 렌더 연결 설정]에서 브릿지 주소와 렌더 키(또는 중계 URL)를 넣어 주세요.';
+    toast('먼저 [PC 렌더 연결 설정]을 열어 주세요.');
+    return;
+  }
   resetRender();
   state.rendering = true; renderGate();
   renderStepsEl.hidden = false; renderBarWrap.hidden = false;
   renderStepsEl.innerHTML = RSTEPS.map(function(st, i){
-    return '<li class="rstep" data-k="' + st.k + '"><span class="sic">' + (i+1) + '</span><span class="st">' + st.t + '</span><span class="sd">' + st.d + '</span><span class="sstat">대기</span></li>';
+    return '<li class="rstep" data-k="' + st.k + '"><span class="sic">' + (i + 1) + '</span><span class="st">' + st.t + '</span><span class="sd">' + st.d + '</span><span class="sstat">대기</span></li>';
   }).join('');
-  var lis = $all('.rstep', renderStepsEl);
-  var stepMs = 900;
-  RSTEPS.forEach(function(st, i){
-    var t1 = setTimeout(function(){
-      lis[i].classList.add('active'); lis[i].querySelector('.sstat').textContent = '진행 중';
-      lis[i].scrollIntoView({behavior:'smooth', block:'nearest'});
-    }, i * stepMs + 60);
-    var t2 = setTimeout(function(){
-      lis[i].classList.remove('active'); lis[i].classList.add('done');
-      lis[i].querySelector('.sic').textContent = '✓';
-      lis[i].querySelector('.sstat').textContent = '완료';
-      renderBar.style.width = Math.round(((i+1) / RSTEPS.length) * 100) + '%';
-    }, i * stepMs + 60 + stepMs - 140);
-    renderTimers.push(t1, t2);
-  });
-  var tEnd = setTimeout(function(){
-    state.rendering = false; state.rendered = true;
-    var v = activeVoice();
-    $('#resultMeta').innerHTML = '<span class="k">사용한 구조:</span> ' + esc(s.title) + ' (' + esc(s.channel) + ')' + '<br><span class="k">사용한 목소리:</span> ' + esc(v ? (v.name + (v.kind === 'sample' ? ' · 샘플(데모)' : '')) : '샘플(데모) — 아직 저장한 내 목소리가 없어요');
-    renderResult.hidden = false;
-    var vd = $('#demoVideo');
-    if (vd && !vd.getAttribute('src')) vd.setAttribute('src', './demo-29s.mp4');
-    else if (vd && vd.readyState > 0){ try { vd.currentTime = 0; } catch(e){} }
-    renderGate();
-    renderResult.scrollIntoView({behavior:'smooth', block:'start'});
-    toast('시연 모드 — 준비해 둔 29초 데모 영상이 열렸습니다.');
-  }, RSTEPS.length * stepMs + 250);
-  renderTimers.push(tEnd);
+  setRenderStep('queue', 2, '사무실 PC로 렌더 주문을 보내는 중…');
+  var mv = $('#bgmMode').value;
+  var bgm = mv === 'none' ? {mode: 'none'} : (mv === 'auto' ? {mode: 'auto'} : {mode: 'category', category: mv});
+  var job = {
+    script: text,
+    category: s.cat,
+    title: s.title,
+    topic: (($('#topicInput') && $('#topicInput').value) || '').trim(),
+    voice: buildVoicePayload(),
+    bgm: bgm,
+    resolution: '720x1280',
+    model: 'small'
+  };
+  submitRender(job);
 }
 
 renderBtn.addEventListener('click', runRender);
@@ -1255,6 +1646,7 @@ renderTabs();
 renderList();
 renderVoices();
 renderAnalysis();
+loadRenderCfg();
 renderGate();
 setStage(1, {keepScroll: true});
 

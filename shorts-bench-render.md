@@ -1,0 +1,64 @@
+# shorts-bench ④ 0원 렌더 — 사무실 PC 실전 연결 (2026-12-29)
+
+`shorts-bench.html` ④ **0원 렌더** 탭이 이제 시연용 데모 MP4 대신 **사무실 PC에서 실제로 렌더한 MP4**를 받아 재생합니다.
+
+```
+[shorts-bench.html (GitHub Pages · 공개)]
+        │  ① POST /render-shorts  (렌더 키 Bearer 또는 GAS 중계)
+        ▼
+[사무실 PC 브릿지 v2.3  https://jeonyoungwoo-funnalbook.tailf7c186.ts.net]
+   POST /render-shorts   → job 폴더 생성 + render_shorts.py 백그라운드 실행
+   GET  /render-status   → 진행률·단계·BGM 선택·덕킹 실측 (jobId + jobKey 일회성 키)
+   GET  /render-result   → MP4 스트리밍 (Range 206 지원 · iOS 재생용)
+   GET  /render-bgm      → BGM 목록/매니페스트
+        ▼
+[render_shorts.py]  (C:\Users\pc\pcb-work\zero_cost_pipeline\)
+   1. bgm_match.py       쇼츠 분위기 → BGM 카테고리 자동 매칭 (5종)
+   2. edge-tts           ko-KR-HyunsuMultilingualNeural 음성 합성 (또는 업로드한 내 목소리)
+   3. voice_pip_compose  무음 정리·loudnorm → faster-whisper 자막 → 원형 PiP → 자막 번인
+   4. FFmpeg sidechaincompress  BGM 을 목소리로 덕킹 믹스 (말할 때 ≈ -11 dB)
+   5. ffprobe + EBU R128 + 덕킹 실측 → status.json / result.mp4
+```
+
+## 보안
+
+- **마스터 브릿지 토큰은 공개 페이지·GitHub에 절대 넣지 않습니다.**
+- 브릿지에 **렌더 전용 키** `C:\pickle-bridge\render-key.txt` 를 따로 두었습니다(v2.3). 이 키는
+  `/render-shorts`, `/render-bgm` 만 허용하고 `/exec`(PowerShell 실행)는 못 씁니다.
+- 페이지의 렌더 키는 **사용자 브라우저 localStorage 에만** 저장됩니다. 소스를 봐도 키가 없습니다.
+- 결과 주소는 `jobId + jobKey`(128bit 난수) 일회성 키 — 다른 사람은 추측 불가. 브릿지 응답은 `/render-*` 경로만 CORS 허용.
+- 권장(운영): `backend/render-relay.gs` 를 Apps Script 웹 앱으로 배포해 마스터 토큰을 스크립트 속성에만 두고,
+  페이지는 [연결 방식: 중계] + /exec URL 만 사용. (렌더 키도 페이지에 넣지 않음)
+- 요청 상한: 대본 1,500자 · 본문 6MB · 동시 대기 4건 · job 폴더 `C:\pickle-bridge\render-jobs\<id>\`.
+
+## BGM — 저작권 0원 5개 카테고리
+
+`C:\Users\pc\pcb-work\zero_cost_pipeline\bgm\<category>\<track>.wav` (전곡 numpy 직접 합성 · CC0 · 48kHz 스테레오 40초)
+
+| 카테고리 | 이름 | 쓰임 | 합성 트랙 (2곡) |
+|---|---|---|---|
+| `calm` | 잔잔 | 힐링·일상·수면 | Warm Pad · Slow Keys |
+| `bright` | 밝음 | 쇼핑·리뷰·꿀템 | Sunny Pluck · Bubble Marimba |
+| `tension` | 텐션 | 스포츠·도전·반전 | Night Pulse · Final Surge |
+| `emotional` | 감성 | 연애·사연·감동 | Piano Tale · String Swell |
+| `info` | 정보·설명 | AI·부업·강의·설명 | Lo-fi Study · Clean Kalimba |
+
+- 다시 만들기: `python bgm_generate.py --out-dir <bgm폴더>` (10곡 21초)
+- **YouTube 오디오 보관함 곡 채우기**: `출처 표기 불필요` 필터의 곡을 Windows용으로 다운로드해
+  같은 카테고리 폴더에 넣고 `manifest.json` 의 `tracks` 에 항목을 추가하면 자동으로 후보에 들어갑니다
+  (곡 수가 늘면 jobId 해시로 골고루 선택). 로그인 세션이 없는 PC에서는 대신 합성 트랙으로 동작.
+- **자동 매칭 규칙** (`bgm_match.py` · 페이지의 미리보기와 동일)
+  - 카테고리 기본값: `ai→info`, `shopping→bright`, `sports→tension`, `love→emotional`
+  - 제목·주제·키워드·대본의 분위기 키워드마다 +3점(예: `홈트·다이어트→tension`, `꿀템·리뷰→bright`, `감동·사연→emotional`, `힐링·카페→calm`, `AI·팁·방법→info`)
+  - 동점이면 카테고리 기본값 → `info`
+- **덕킹**: `sidechaincompress=threshold=0.05:ratio=12:attack=15:release=350` · BGM `volume=0.38` · 최종 `alimiter 0.97`
+  실측(50ms 창): 목소리 구간 BGM 평균 **-11.3 ~ -11.6 dB**, 무음 구간은 ~0 dB 로 복귀.
+
+## 설정 (한 번)
+
+1. ④ 탭 → **PC 렌더 연결 설정** → 연결 방식 `직접 연결`
+2. PC 브릿지 주소: `https://jeonyoungwoo-funnalbook.tailf7c186.ts.net`
+3. 렌더 키: 사무실 PC `C:\pickle-bridge\render-key.txt` 값 (마스터 토큰 아님)
+4. [저장] → [연결 확인] → `연결 OK · BGM 10곡`
+
+스트립트 원본: `work/tools/shorts_render/` (render_shorts.py · bgm_match.py · bgm_generate.py · pc-bridge.v2.3.ps1)
